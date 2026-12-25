@@ -118,9 +118,9 @@ The slope of $\langle C \rangle$ with $\beta = 1/T$ is minus the variance, that 
 
 `anneal` chooses them in this way:
 
-1. From a random state, it does 1000 random moves. The first temperature is the mean of the changes that make the cost worse. So there it accepts more than half of the moves.
+1. It does 1000 random moves. The first temperature is the mean of the changes that make the cost worse. So there it accepts more than half of the moves.
 2. It cools quickly, with a tenth of the steps, and measures the cost and the heat. It finishes when what is left to gain, the heat multiplied by the temperature, is 0.01 % of what it has gained.
-3. It begins again from a random state and does the rest of the steps between these two temperatures. The steps at each one are proportional to $c^{1/4}$.
+3. It begins again and does the rest of the steps between these two temperatures. The steps at each one are proportional to $c^{1/4}$.
 
 The last number is not very important. I compared some powers in three problems, with 256 runs in each number. This is the mean excess over the best state, in %:
 

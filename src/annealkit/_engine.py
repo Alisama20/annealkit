@@ -112,12 +112,20 @@ def with_cost(
 
 @numba.njit(nogil=True)
 def climb(rng: Any, state: Any, steps: int, propose: Any, apply: Any, price: Any, data: Any) -> Any:
-    """Make random moves, and return the mean of the changes that make the state worse."""
+    """Make random moves, and return the mean of the changes that make the state worse.
+
+    An infinite cost is a state that is not allowed, so it does not go there.
+    """
     cost = price(state, *data)
     total, worse = 0.0, 0
+    before = state.copy()
     for _ in range(steps):
         apply(state, propose(rng, state, *data), *data)
         new = price(state, *data)
+        if not np.isfinite(new):
+            state[:] = before
+            continue
+        before[:] = state
         if new > cost:
             total += new - cost
             worse += 1

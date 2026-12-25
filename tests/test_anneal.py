@@ -97,6 +97,45 @@ def test_all_the_states_are_the_same():
     np.testing.assert_array_equal(found.costs, [3.0])
 
 
+def test_states_that_are_not_allowed():
+    # The job 0 cannot be the first one, and the job 1 has to be before the job 2.
+    def cost(order, value):
+        if order[0] == 0 or np.argmax(order == 1) > np.argmax(order == 2):
+            return np.inf
+        total = 0.0
+        for i in range(len(order)):
+            total += value[order[i]] * i
+        return total
+
+    value = [9.0, 1.0, 8.0, 5.0, 7.0]  # a list is also good
+    costs = [cost(np.array(order), value) for order in permutations(range(5))]
+    found = ak.anneal(ak.Problem(cost, [1, 0, 2, 3, 4], ak.swap, data=(value,)), seed=0)
+    assert found.cost == min(costs)
+    assert np.isfinite(found.path.cost).all()
+    with pytest.raises(ValueError, match="must be finite"):
+        ak.anneal(ak.Problem(cost, np.arange(5), ak.swap, data=(value,)))
+
+
+def test_only_one_state_is_better():
+    # All the others are equal, so there is nothing to follow. It has to look everywhere.
+    def cost(state):
+        return -1.0 if state.sum() == len(state) else 0.0
+
+    found = ak.anneal(ak.Problem(cost, np.zeros(12, int), ak.flip), steps=200_000, seed=0)
+    assert found.cost == -1
+    assert found.state.all()
+
+
+def test_only_one_array_in_data():
+    def cost(order, value):
+        return float(value[order[0]])
+
+    found = ak.anneal(
+        ak.Problem(cost, np.arange(4), ak.swap, data=np.array([3.0, 2, 5, 1])), seed=0
+    )
+    assert found.cost == 1
+
+
 def test_same_seed_same_result():
     tour = ak.Tour(np.random.default_rng(0).random((50, 2)))
     one, two = (ak.anneal(tour, steps=20_000, runs=5, seed=7) for _ in range(2))
@@ -163,6 +202,8 @@ def test_bad_problems():
         ak.Problem(late, [1], ak.swap)
     with pytest.raises(ValueError, match="two options"):
         ak.choose(1)
+    with pytest.raises(TypeError, match="does not return"):
+        ak.anneal(ak.Problem(lambda state: None, np.arange(4), ak.swap))
     with pytest.raises(ValueError, match="finite"):
         ak.anneal(ak.Problem(lambda state: np.inf, np.arange(4), ak.swap))
 

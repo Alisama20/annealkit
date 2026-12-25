@@ -110,6 +110,23 @@ def test_choices(moves, options):
     check(problem, costs, (1.0, 0.3))
 
 
+@pytest.mark.parametrize("quick", [False, True])
+def test_states_that_are_not_allowed(quick):
+    def cost(state):
+        return np.inf if state[0] == 2 and state[1] == 2 else 0.5 * state[0] + state[1]
+
+    def change(state, move):
+        new = state.copy()
+        new[move[0]] = move[1]
+        if new[0] == 2 and new[1] == 2:
+            return np.inf
+        return 0.5 * (new[0] - state[0]) + new[1] - state[1]
+
+    problem = ak.Problem(cost, np.zeros(2, int), ak.choose(3), change=change if quick else None)
+    costs = [0.5 * a + b for a, b in product(range(3), repeat=2) if (a, b) != (2, 2)]
+    check(problem, costs, (1.0, 0.3))
+
+
 def test_odds_correct_moves_that_are_not_symmetric():
     # The states 0, 1, 2 and 3. It proposes to go up three times more than to go down.
     def cost(state):

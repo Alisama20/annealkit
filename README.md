@@ -82,6 +82,10 @@ The usual rule is to do first what is due first, and it costs 4840 euros.
 
 Another one: [who sits at each table](examples/dinner.py) in a dinner where some guests should not meet.
 
+**Rules that nobody can break.** Return `np.inf` if a state is not allowed, and it never goes there. The first state has to be allowed.
+
+**What can be in the function.** Numba compiles it, so use numbers, arrays and loops, and not dictionaries or other packages. Give the arrays in `data`.
+
 **Make it faster.** By default it calculates the whole cost in each step. If you also write how much the cost changes with one move, it is much faster:
 
 ```python

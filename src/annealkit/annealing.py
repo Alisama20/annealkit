@@ -30,9 +30,11 @@ class Walker:
         self.rng = rng
         self.state = np.ascontiguousarray(problem.begin(rng))
         self.kept = self.state.copy()
-        cost = float(problem.cost(self.state, *problem.data))
+        cost = problem.cost(self.state, *problem.data)
+        if cost is None:
+            raise TypeError("the cost function does not return a number")
         if not np.isfinite(cost):
-            raise ValueError("the cost of the first state is not finite")
+            raise ValueError("the cost of the first state must be finite")
         self.now = np.array([cost, cost])
 
     def walk(self, temperatures: Floats, steps: NDArray[np.int64]) -> Floats:
@@ -158,7 +160,7 @@ def anneal(
         From hot to cold, all with the same number of steps. By default they are chosen by a quick
         cooling with a tenth of the steps.
     runs
-        How many times to do it, from different states and in several threads.
+        How many times to do it, each one with other random numbers and in several threads.
     seed
         To repeat the same result.
 
@@ -217,11 +219,8 @@ def _plan(
     """Cool quickly, and return the temperatures and how many steps to do at each one."""
     walker = Walker(problem, problem.moves, rng)
     n = max(100, int(steps * SHARE / 60))
-    hot = walker.climb(1000)
-    if hot == 0:  # all the moves give the same cost, so nothing can be better
-        return walker, np.ones(1), np.ones(1, dtype=np.int64)
     rows = []
-    temperature = hot
+    temperature = walker.climb(1000) or 1.0  # it is 0 if no move made the state worse
     for _ in range(300):
         ((cost, variance, _),) = walker.walk(np.array([temperature]), np.array([n]))
         rows.append((temperature, cost, variance / temperature**2))

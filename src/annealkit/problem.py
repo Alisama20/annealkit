@@ -139,9 +139,10 @@ class Problem:
     Parameters
     ----------
     cost
-        ``cost(state, *data)`` is the number to minimise.
+        ``cost(state, *data)`` is the number to minimise. If a state is not allowed, return
+        ``np.inf``.
     start
-        A state, as an array of numbers. An annealing forgets it, but it fixes the size.
+        A state that is allowed, as an array of numbers. An annealing begins there and forgets it.
     moves
         How to go from one state to another: `swap`, `insert`, `reverse`, `flip`, ``choose(n)`` or
         your own `Moves`.
@@ -149,7 +150,7 @@ class Problem:
         ``change(state, move, *data)`` is how much the cost would change with a move. Without it the
         whole cost is calculated in each step, that is correct but slower.
     data
-        What the functions need to know: arrays and numbers.
+        What the functions need to know: a tuple of arrays, lists of numbers and numbers.
     exact
         Other moves for `equilibrium`, if the ones of ``moves`` are only good to find the best
         state, because they do not propose the way back equally.
@@ -190,7 +191,8 @@ class Problem:
         self.moves = moves
         self.exact = moves if exact is None else exact
         self.change = None if change is None else compiled(change)
-        self.data = tuple(np.ascontiguousarray(d) if isinstance(d, np.ndarray) else d for d in data)
+        data = (data,) if isinstance(data, np.ndarray) else data
+        self.data = tuple(np.array(d, order="C") if np.ndim(d) else d for d in data)
 
     @property
     def size(self) -> int:
