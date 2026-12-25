@@ -16,7 +16,9 @@
 
 There is a set of states $x$, that is finite but very large, and each one has a cost $C(x)$. We want the one with the lowest cost. For a tour of $N$ places, a state is an order, and the cost is its length:
 
-$$C(x) = \sum_{i=1}^{N} d_{x_i x_{i+1}}, \qquad x_{N+1} = x_1.$$
+```math
+C(x) = \sum_{i=1}^{N} d_{x_i x_{i+1}}, \qquad x_{N+1} = x_1.
+```
 
 There are $(N-1)!/2$ different tours. With 100 places they are $5 \times 10^{155}$, so nobody can try all of them.
 
@@ -24,19 +26,25 @@ There are $(N-1)!/2$ different tours. With 100 places they are $5 \times 10^{155
 
 Instead of trying all the states, visit each one with the probability of Boltzmann at a temperature $T$:
 
-$$p(x) = \frac{e^{-C(x)/T}}{Z}, \qquad Z = \sum_x e^{-C(x)/T}.$$
+```math
+p(x) = \frac{e^{-C(x)/T}}{Z}, \qquad Z = \sum_x e^{-C(x)/T}.
+```
 
 At a high temperature all the states are equally probable. At a very low one only the best state is. The difficulty is $Z$: it is a sum over all the states, and we do not know it.
 
 Metropolis and others [1] found how to do it without $Z$. From the state $x$, propose a small change to $y$, with a probability $q(x \to y)$. Accept it with the probability
 
-$$a(x \to y) = \min\left(1,\; e^{-[C(y) - C(x)]/T}\right),$$
+```math
+a(x \to y) = \min\left(1,\; e^{-[C(y) - C(x)]/T}\right),
+```
 
 and if it is not accepted, stay in $x$. It works for three reasons.
 
-**1. The probability of Boltzmann does not change.** Imagine many walkers, distributed as $p(x)$. In one step the ones that go from $x$ to $y$ are $p(x)\, q(x \to y)\, a(x \to y)$. If the proposals are symmetric, $q(x \to y) = q(y \to x)$, then
+**1. The probability of Boltzmann does not change.** Imagine many walkers, distributed as $p(x)$. In one step the ones that go from $x$ to $y$ are $`p(x)\, q(x \to y)\, a(x \to y)`$. If the proposals are symmetric, $q(x \to y) = q(y \to x)$, then
 
-$$p(x)\, a(x \to y) = \frac{1}{Z} \min\left(e^{-C(x)/T},\, e^{-C(y)/T}\right) = p(y)\, a(y \to x).$$
+```math
+p(x)\, a(x \to y) = \frac{1}{Z} \min\left(e^{-C(x)/T},\, e^{-C(y)/T}\right) = p(y)\, a(y \to x).
+```
 
 For each two states, the same number go in each direction. This is called detailed balance. So the distribution stays the same, and $Z$ is not necessary, because only the ratio of two probabilities appears.
 
@@ -56,7 +64,9 @@ The tests of the package compare the walk with all the states of small problems,
 
 If the proposals are not symmetric, Hastings [2] corrected the rule:
 
-$$a(x \to y) = \min\left(1,\; \frac{q(y \to x)}{q(x \to y)}\, e^{-[C(y) - C(x)]/T}\right).$$
+```math
+a(x \to y) = \min\left(1,\; \frac{q(y \to x)}{q(x \to y)}\, e^{-[C(y) - C(x)]/T}\right).
+```
 
 The first ratio is the function `odds` of `Moves`. If a move and its way back are proposed equally, it is 1, and you do not have to write it.
 
@@ -66,9 +76,11 @@ At a low temperature the walk visits the best states, but it needs a very long t
 
 Hajek [4] proved when it finds the best state with probability 1. Let $d$ be the depth of the deepest valley that is not the best one. With the temperatures
 
-$$T_k = \frac{c}{\ln(k + 1)}$$
+```math
+T_k = \frac{c}{\ln(k + 1)}
+```
 
-in the step $k$, it is true if $c \geq d$, and false if $c < d$. This cooling is too slow for real problems. To divide the temperature by two, the number of steps has to be squared. So everybody cools faster, and there is no proof. In exchange you can do several runs and compare them.
+in the step $k$, it is true if $c \geq d$, and false if $`c < d`$. This cooling is too slow for real problems. To divide the temperature by two, the number of steps has to be squared. So everybody cools faster, and there is no proof. In exchange you can do several runs and compare them.
 
 ## A tour is a piece of matter
 
@@ -85,7 +97,9 @@ With the probability of Boltzmann, a problem of optimisation is the same as a pr
 
 This is not only a comparison. All the tools of physics are now useful. From $\ln Z$ come the mean cost, the specific heat and the entropy:
 
-$$\langle C \rangle = -\frac{\partial \ln Z}{\partial (1/T)}, \qquad c = \frac{d\langle C \rangle}{dT} = \frac{\langle C^2 \rangle - \langle C \rangle^2}{T^2}, \qquad S = \ln Z + \frac{\langle C \rangle}{T}.$$
+```math
+\langle C \rangle = -\frac{\partial \ln Z}{\partial (1/T)}, \qquad c = \frac{d\langle C \rangle}{dT} = \frac{\langle C^2 \rangle - \langle C \rangle^2}{T^2}, \qquad S = \ln Z + \frac{\langle C \rangle}{T}.
+```
 
 - The **specific heat** comes from how much the cost moves up and down at one temperature. Where it is large, a small change of temperature changes the tour a lot, so there the problem is deciding.
 - The **entropy** is the logarithm of how many tours it visits. With 400 places it is $\ln(399!/2) = 1994$ when it is hot. At $T\sqrt{N} = 0.5$ it is about 590, so there are still $10^{257}$ tours, and all of them are about 1.6 times longer than the best one.
@@ -94,7 +108,9 @@ $$\langle C \rangle = -\frac{\partial \ln Z}{\partial (1/T)}, \qquad c = \frac{d
 
 `equilibrium` measures the mean and the heat. It finds the entropy with an integral from the first temperature:
 
-$$S(T) = S(T_0) + \frac{\langle C \rangle_T}{T} - \frac{\langle C \rangle_{T_0}}{T_0} - \int_{1/T_0}^{1/T} \langle C \rangle \, d\beta.$$
+```math
+S(T) = S(T_0) + \frac{\langle C \rangle_T}{T} - \frac{\langle C \rangle_{T_0}}{T_0} - \int_{1/T_0}^{1/T} \langle C \rangle \, d\beta.
+```
 
 The slope of $\langle C \rangle$ with $\beta = 1/T$ is minus the variance, that is known too. So in each interval it uses the trapezium and the correction $\frac{(\Delta \beta)^2}{12}(\sigma_2^2 - \sigma_1^2)$, and the error is of the fourth order.
 
@@ -129,7 +145,9 @@ Bonomi and Lutton [6] had the idea of joining only near places, and Johnson and 
 
 These moves are not symmetric. Perhaps $b$ is one of the 6 nearest places of $a$, but the old neighbour of $a$ is not, and then the way back is never proposed. To find the best tour this is not important. But for the equilibrium it is, so `equilibrium` uses the rule of Hastings. If $a$ leaves its old neighbour $s$ to be next to $b$, then
 
-$$\frac{q(y \to x)}{q(x \to y)} = \frac{r(a \to s)}{r(a \to b)}, \qquad r(a \to b) = \frac{f}{N - 1} + \frac{1 - f}{6}\,[b \text{ is one of the 6 nearest places of } a],$$
+```math
+\frac{q(y \to x)}{q(x \to y)} = \frac{r(a \to s)}{r(a \to b)}, \qquad r(a \to b) = \frac{f}{N - 1} + \frac{1 - f}{6}\,[b \text{ is one of the 6 nearest places of } a],
+```
 
 because the way back is the same move with the same $a$, that goes back to $s$. Here $f = 1/2$ is how often $b$ is any place. It has to be large: at a high temperature only these moves change something.
 
@@ -145,17 +163,23 @@ What is the mean length at a temperature $T$, without a simulation?
 
 **The simple theory.** If each road is independent, a road of length $d$ has a weight $e^{-d/T}$, and
 
-$$\langle C \rangle = N \, \frac{\sum d\, e^{-d/T}}{\sum e^{-d/T}}.$$
+```math
+\langle C \rangle = N \, \frac{\sum d\, e^{-d/T}}{\sum e^{-d/T}}.
+```
 
 This is the *annealed* mean [8]. It is good at high temperatures. But a place in the middle has more near places than a place in a corner, and each place uses only two roads. When it is cold the theory is wrong: the length goes to zero.
 
 **The cavity method.** Each place $i$ has to use exactly two roads. Let us see if the road between $i$ and $j$ is used. Imagine that the place $i$ does not know anything about $j$, only about its other neighbours $k$, and call $w_k$ the weight of using the road to each one of them. If the road to $j$ is used, $i$ needs one more. If not, it needs two. The ratio is
 
-$$m_{i \to j} = \frac{\sum_{k} w_k}{\sum_{k \lt l} w_k w_l}, \qquad w_k = e^{-d_{ik}/T}\, m_{k \to i}, \qquad k, l \neq j.$$
+```math
+m_{i \to j} = \frac{\sum_{k} w_k}{\sum_{k \lt l} w_k w_l}, \qquad w_k = e^{-d_{ik}/T}\, m_{k \to i}, \qquad k, l \neq j.
+```
 
 Each place says $m$ to each other one, and hears what they say, until nothing changes. Then the probability of using a road is
 
-$$p_{ij} = \frac{y}{1 + y}, \qquad y = e^{-d_{ij}/T}\, m_{i \to j}\, m_{j \to i}, \qquad \langle C \rangle = \sum_{i \lt j} p_{ij}\, d_{ij}.$$
+```math
+p_{ij} = \frac{y}{1 + y}, \qquad y = e^{-d_{ij}/T}\, m_{i \to j}\, m_{j \to i}, \qquad \langle C \rangle = \sum_{i \lt j} p_{ij}\, d_{ij}.
+```
 
 Krauth and Mézard [9] solved a tour with random distances in this way, and here the same equations are used for one real map. At a high temperature all the roads have a small probability, and the equations become $s_i = \sum_j e^{-d_{ij}/T} / s_j$, that is the exact theory of Dean, Lancaster and Majumdar [10] for many places. The tests compare both.
 
@@ -167,15 +191,17 @@ The numbers $m$ are very large or very small, so the program uses their logarith
 
 Beardwood, Halton and Hammersley [11] proved that the shortest tour of $N$ random places in an area $A$ is
 
-$$C^* \to \beta \sqrt{N A}.$$
+```math
+C^* \to \beta \sqrt{N A}.
+```
 
 They did not find $\beta$, but they estimated 0.749. Percus and Martin [12] found $0.7120 \pm 0.0002$, and Johnson, McGeoch and Rothberg [7] 0.7124.
 
 [`benchmarks/limit.py`](../benchmarks/limit.py) does it in this way:
 
 - **Without borders.** The places that are near a border have fewer neighbours, and the tour is longer. This adds a term $1/\sqrt{N}$, that is still 5 % with 400 places. If what goes out on one side comes in on the other one, the term disappears.
-- **Small maps.** With 50 places or fewer it finds the shortest tour, so there is no error of the search. The correction is known [12]: $C^*/\sqrt{N} = \beta\,(1 + \frac{1}{8N})(1 - \frac{0.0171}{N} - \frac{1.048}{N^2})$.
-- **Without the luck of the map.** If the places of a map are by chance far from each other, the tour is longer. The mean distance $D$ to the two nearest places says how much, and its real mean is known: $\frac{5}{8}\,\Gamma(N) / \Gamma(N + \frac{1}{2})$. So subtract the part of the length that follows $D$. The error is two or three times smaller, that is the same as five times more maps.
+- **Small maps.** With 50 places or fewer it finds the shortest tour, so there is no error of the search. The correction is known [12]: $`C^*/\sqrt{N} = \beta\,(1 + \frac{1}{8N})(1 - \frac{0.0171}{N} - \frac{1.048}{N^2})`$.
+- **Without the luck of the map.** If the places of a map are by chance far from each other, the tour is longer. The mean distance $D$ to the two nearest places says how much, and its real mean is known: $`\frac{5}{8}\,\Gamma(N) / \Gamma(N + \frac{1}{2})`$. So subtract the part of the length that follows $D$. The error is two or three times smaller, that is the same as five times more maps.
 
 The result is $\beta = 0.7129 \pm 0.0005$.
 
