@@ -1,0 +1,221 @@
+# How it works
+
+- [The problem](#the-problem)
+- [The rule of Metropolis](#the-rule-of-metropolis)
+- [When the way back is not equal](#when-the-way-back-is-not-equal)
+- [Annealing](#annealing)
+- [A tour is a piece of matter](#a-tour-is-a-piece-of-matter)
+- [The temperatures](#the-temperatures)
+- [The moves of a tour](#the-moves-of-a-tour)
+- [The errors](#the-errors)
+- [The theory](#the-theory)
+- [The shortest tour of many places](#the-shortest-tour-of-many-places)
+- [References](#references)
+
+## The problem
+
+There is a set of states $x$, that is finite but very large, and each one has a cost $C(x)$. We want the one with the lowest cost. For a tour of $N$ places, a state is an order, and the cost is its length:
+
+```math
+C(x) = \sum_{i=1}^{N} d_{x_i x_{i+1}}, \qquad x_{N+1} = x_1.
+```
+
+There are $(N-1)!/2$ different tours. With 100 places they are $5 \times 10^{155}$, so nobody can try all of them.
+
+## The rule of Metropolis
+
+Instead of trying all the states, visit each one with the probability of Boltzmann at a temperature $T$:
+
+```math
+p(x) = \frac{e^{-C(x)/T}}{Z}, \qquad Z = \sum_x e^{-C(x)/T}.
+```
+
+At a high temperature all the states are equally probable. At a very low one only the best state is. The difficulty is $Z$: it is a sum over all the states, and we do not know it.
+
+Metropolis and others [1] found how to do it without $Z$. From the state $x$, propose a small change to $y$, with a probability $q(x \to y)$. Accept it with the probability
+
+```math
+a(x \to y) = \min\left(1,\; e^{-[C(y) - C(x)]/T}\right),
+```
+
+and if it is not accepted, stay in $x$. It works for three reasons.
+
+**1. The probability of Boltzmann does not change.** Imagine many walkers, distributed as $p(x)$. In one step the ones that go from $x$ to $y$ are $`p(x)\, q(x \to y)\, a(x \to y)`$. If the proposals are symmetric, $q(x \to y) = q(y \to x)$, then
+
+```math
+p(x)\, a(x \to y) = \frac{1}{Z} \min\left(e^{-C(x)/T},\, e^{-C(y)/T}\right) = p(y)\, a(y \to x).
+```
+
+For each two states, the same number go in each direction. This is called detailed balance. So the distribution stays the same, and $Z$ is not necessary, because only the ratio of two probabilities appears.
+
+**2. It arrives there from any state.** If the moves can go from any state to any other one in some steps, and sometimes a walker stays where it is, there is only one distribution that does not change, and all the walks go to it. For tours it is true: with turns of pieces of two places you can put any order.
+
+**3. A mean over the walk is a mean over $p$.** This is the ergodic theorem. After enough steps, the mean of the cost in the walk is the mean of the distribution.
+
+Some details that are easy to do wrong:
+
+- A step that is rejected is also a step. The state counts again in the means. Without it the distribution is another one.
+- Only the change of the cost is necessary, not the cost. To turn around a piece of a tour changes two roads, with one place or with a thousand in it.
+- The law is for the *proposals* too. If they are not symmetric, the rule has to know it. This is the next section.
+
+The tests of the package compare the walk with all the states of small problems, one by one.
+
+## When the way back is not equal
+
+If the proposals are not symmetric, Hastings [2] corrected the rule:
+
+```math
+a(x \to y) = \min\left(1,\; \frac{q(y \to x)}{q(x \to y)}\, e^{-[C(y) - C(x)]/T}\right).
+```
+
+The first ratio is the function `odds` of `Moves`. If a move and its way back are proposed equally, it is 1, and you do not have to write it.
+
+## Annealing
+
+At a low temperature the walk visits the best states, but it needs a very long time to go from a good state to another one, because there are bad states between them. At a high temperature it goes everywhere, but the states are bad. So begin hot and cool slowly [3]: this is what a smith does with a piece of steel.
+
+Hajek [4] proved when it finds the best state with probability 1. Let $d$ be the depth of the deepest valley that is not the best one. With the temperatures
+
+```math
+T_k = \frac{c}{\ln(k + 1)}
+```
+
+in the step $k$, it is true if $c \geq d$, and false if $`c < d`$. This cooling is too slow for real problems. To divide the temperature by two, the number of steps has to be squared. So everybody cools faster, and there is no proof. In exchange you can do several runs and compare them.
+
+## A tour is a piece of matter
+
+With the probability of Boltzmann, a problem of optimisation is the same as a problem of statistical physics:
+
+| Physics | Optimisation |
+|---|---|
+| microscopic state | a tour |
+| energy | its length |
+| temperature | how much longer a tour can be |
+| ground state | the shortest tour |
+| freezing slowly | finding a good tour |
+| glass | a tour that is not the best one, and cannot improve |
+
+This is not only a comparison. All the tools of physics are now useful. From $\ln Z$ come the mean cost, the specific heat and the entropy:
+
+```math
+\langle C \rangle = -\frac{\partial \ln Z}{\partial (1/T)}, \qquad c = \frac{d\langle C \rangle}{dT} = \frac{\langle C^2 \rangle - \langle C \rangle^2}{T^2}, \qquad S = \ln Z + \frac{\langle C \rangle}{T}.
+```
+
+- The **specific heat** comes from how much the cost moves up and down at one temperature. Where it is large, a small change of temperature changes the tour a lot, so there the problem is deciding.
+- The **entropy** is the logarithm of how many tours it visits. With 400 places it is $\ln(399!/2) = 1994$ when it is hot. At $T\sqrt{N} = 0.5$ it is about 590, so there are still $10^{257}$ tours, and all of them are about 1.6 times longer than the best one.
+
+**The units.** The distance between neighbours is about $1/\sqrt{N}$ in a square of side 1. So the length grows as $\sqrt{N}$ and the interesting temperatures are about $1/\sqrt{N}$. With $C/\sqrt{N}$ and $T\sqrt{N}$ the maps of any size give almost the same curve.
+
+`equilibrium` measures the mean and the heat. It finds the entropy with an integral from the first temperature:
+
+```math
+S(T) = S(T_0) + \frac{\langle C \rangle_T}{T} - \frac{\langle C \rangle_{T_0}}{T_0} - \int_{1/T_0}^{1/T} \langle C \rangle \, d\beta.
+```
+
+The slope of $\langle C \rangle$ with $\beta = 1/T$ is minus the variance, that is known too. So in each interval it uses the trapezium and the correction $\frac{(\Delta \beta)^2}{12}(\sigma_2^2 - \sigma_1^2)$, and the error is of the fourth order.
+
+## The temperatures
+
+`anneal` chooses them in this way:
+
+1. It does 1000 random moves. The first temperature is the mean of the changes that make the cost worse. So there it accepts more than half of the moves.
+2. It cools quickly, with a tenth of the steps, and measures the cost and the heat. It finishes when what is left to gain, the heat multiplied by the temperature, is 0.01 % of what it has gained.
+3. It begins again and does the rest of the steps between these two temperatures. The steps at each one are proportional to $c^{1/4}$.
+
+The last number is not very important. I compared some powers in three problems, with 256 runs in each number. This is the mean excess over the best state, in %:
+
+| | $c^0$ | $c^{1/4}$ | $c^{1/2}$ | $c^1$ |
+|---|---|---|---|---|
+| tours of 200 places | 1.04 | 1.03 | 1.07 | 1.17 |
+| 30 factories | 0.33 | 0.34 | 0.36 | 0.37 |
+| spin glass of 6 × 6 × 6 | 1.08 | 1.01 | 1.08 | 1.15 |
+
+The errors are about 0.04, so the first three are almost equal. The important part is to begin and to finish at the right temperatures. The script is [`benchmarks/schedule.py`](../benchmarks/schedule.py).
+
+## The moves of a tour
+
+The simplest move [5] takes two roads away and turns around the piece between them. If the two places are random, most of the moves of a good tour are bad: they join places that are far. With 400 places, when it is cold it rejects more than 99 % of them. So a move of `Tour` does this:
+
+1. Take a place $a$ at random, and one of its 6 nearest places, $b$.
+2. Half of the times, turn around a piece so that $a$ and $b$ are together.
+3. The other half, take the piece of one, two or three places that begins in $a$, and put it next to $b$, in one of the two directions.
+4. Once in 50 times, $b$ is any place.
+
+Bonomi and Lutton [6] had the idea of joining only near places, and Johnson and McGeoch [7] studied it in detail. With 400 places and 7 million steps in both cases, the mean of $C/\sqrt{N}$ is 0.777 with the simplest moves, and 0.749 with these ones. The best tour that I know has 0.741.
+
+These moves are not symmetric. Perhaps $b$ is one of the 6 nearest places of $a$, but the old neighbour of $a$ is not, and then the way back is never proposed. To find the best tour this is not important. But for the equilibrium it is, so `equilibrium` uses the rule of Hastings. If $a$ leaves its old neighbour $s$ to be next to $b$, then
+
+```math
+\frac{q(y \to x)}{q(x \to y)} = \frac{r(a \to s)}{r(a \to b)}, \qquad r(a \to b) = \frac{f}{N - 1} + \frac{1 - f}{6}\,[b \text{ is one of the 6 nearest places of } a],
+```
+
+because the way back is the same move with the same $a$, that goes back to $s$. Here $f = 1/2$ is how often $b$ is any place. It has to be large: at a high temperature only these moves change something.
+
+## The errors
+
+The states of a walk are similar to the ones before, so the error is not the deviation divided by $\sqrt{n}$. `equilibrium` divides the walk in 30 parts and compares their means. The error of the heat comes from leaving out one part each time. In 60 repeated measures of a small tour, the difference with the exact value is one error, as it should be.
+
+If the state needs more than one part to change, these errors are too small. It happens at low temperatures. Then do more steps, or see if the result changes with another seed.
+
+## The theory
+
+What is the mean length at a temperature $T$, without a simulation?
+
+**The simple theory.** If each road is independent, a road of length $d$ has a weight $e^{-d/T}$, and
+
+```math
+\langle C \rangle = N \, \frac{\sum d\, e^{-d/T}}{\sum e^{-d/T}}.
+```
+
+This is the *annealed* mean [8]. It is good at high temperatures. But a place in the middle has more near places than a place in a corner, and each place uses only two roads. When it is cold the theory is wrong: the length goes to zero.
+
+**The cavity method.** Each place $i$ has to use exactly two roads. Let us see if the road between $i$ and $j$ is used. Imagine that the place $i$ does not know anything about $j$, only about its other neighbours $k$, and call $w_k$ the weight of using the road to each one of them. If the road to $j$ is used, $i$ needs one more. If not, it needs two. The ratio is
+
+```math
+m_{i \to j} = \frac{\sum_{k} w_k}{\sum_{k \lt l} w_k w_l}, \qquad w_k = e^{-d_{ik}/T}\, m_{k \to i}, \qquad k, l \neq j.
+```
+
+Each place says $m$ to each other one, and hears what they say, until nothing changes. Then the probability of using a road is
+
+```math
+p_{ij} = \frac{y}{1 + y}, \qquad y = e^{-d_{ij}/T}\, m_{i \to j}\, m_{j \to i}, \qquad \langle C \rangle = \sum_{i \lt j} p_{ij}\, d_{ij}.
+```
+
+Krauth and Mézard [9] solved a tour with random distances in this way, and here the same equations are used for one real map. At a high temperature all the roads have a small probability, and the equations become $s_i = \sum_j e^{-d_{ij}/T} / s_j$, that is the exact theory of Dean, Lancaster and Majumdar [10] for many places. The tests compare both.
+
+It does not know that the two roads of each place must make only one tour. Two or more small tours are also good for it. So when it is cold it is about 5 % too short.
+
+The numbers $m$ are very large or very small, so the program uses their logarithms, and the sums without one of the places come from the sums before it and after it. In this way there are no subtractions.
+
+## The shortest tour of many places
+
+Beardwood, Halton and Hammersley [11] proved that the shortest tour of $N$ random places in an area $A$ is
+
+```math
+C^* \to \beta \sqrt{N A}.
+```
+
+They did not find $\beta$, but they estimated 0.749. Percus and Martin [12] found $0.7120 \pm 0.0002$, and Johnson, McGeoch and Rothberg [7] 0.7124.
+
+[`benchmarks/limit.py`](../benchmarks/limit.py) does it in this way:
+
+- **Without borders.** The places that are near a border have fewer neighbours, and the tour is longer. This adds a term $1/\sqrt{N}$, that is still 5 % with 400 places. If what goes out on one side comes in on the other one, the term disappears.
+- **Small maps.** With 50 places or fewer it finds the shortest tour, so there is no error of the search. The correction is known [12]: $`C^*/\sqrt{N} = \beta\,(1 + \frac{1}{8N})(1 - \frac{0.0171}{N} - \frac{1.048}{N^2})`$.
+- **Without the luck of the map.** If the places of a map are by chance far from each other, the tour is longer. The mean distance $D$ to the two nearest places says how much, and its real mean is known: $`\frac{5}{8}\,\Gamma(N) / \Gamma(N + \frac{1}{2})`$. So subtract the part of the length that follows $D$. The error is two or three times smaller, that is the same as five times more maps.
+
+The result is $\beta = 0.7129 \pm 0.0005$.
+
+## References
+
+1. N. Metropolis, A. W. Rosenbluth, M. N. Rosenbluth, A. H. Teller and E. Teller, *Equation of state calculations by fast computing machines*, The Journal of Chemical Physics 21, 1087 (1953). [doi:10.1063/1.1699114](https://doi.org/10.1063/1.1699114)
+2. W. K. Hastings, *Monte Carlo sampling methods using Markov chains and their applications*, Biometrika 57, 97 (1970). [doi:10.1093/biomet/57.1.97](https://doi.org/10.1093/biomet/57.1.97)
+3. S. Kirkpatrick, C. D. Gelatt and M. P. Vecchi, *Optimization by simulated annealing*, Science 220, 671 (1983). [doi:10.1126/science.220.4598.671](https://doi.org/10.1126/science.220.4598.671)
+4. B. Hajek, *Cooling schedules for optimal annealing*, Mathematics of Operations Research 13, 311 (1988). [doi:10.1287/moor.13.2.311](https://doi.org/10.1287/moor.13.2.311)
+5. S. Lin and B. W. Kernighan, *An effective heuristic algorithm for the traveling-salesman problem*, Operations Research 21, 498 (1973). [doi:10.1287/opre.21.2.498](https://doi.org/10.1287/opre.21.2.498)
+6. E. Bonomi and J.-L. Lutton, *The N-city travelling salesman problem: statistical mechanics and the Metropolis algorithm*, SIAM Review 26, 551 (1984). [doi:10.1137/1026105](https://doi.org/10.1137/1026105)
+7. D. S. Johnson and L. A. McGeoch, *The traveling salesman problem: a case study in local optimization*, in *Local Search in Combinatorial Optimization*, edited by E. H. L. Aarts and J. K. Lenstra, Wiley, 215 (1997).
+8. J. Vannimenus and M. Mézard, *On the statistical mechanics of optimization problems of the travelling salesman type*, Journal de Physique Lettres 45, 1145 (1984). [doi:10.1051/jphyslet:0198400450240114500](https://doi.org/10.1051/jphyslet:0198400450240114500)
+9. W. Krauth and M. Mézard, *The cavity method and the travelling-salesman problem*, Europhysics Letters 8, 213 (1989). [doi:10.1209/0295-5075/8/3/002](https://doi.org/10.1209/0295-5075/8/3/002)
+10. D. S. Dean, D. Lancaster and S. N. Majumdar, *Statistical mechanics of combinatorial optimization problems with site disorder*, Physical Review E 72, 026125 (2005). [doi:10.1103/PhysRevE.72.026125](https://doi.org/10.1103/PhysRevE.72.026125)
+11. J. Beardwood, J. H. Halton and J. M. Hammersley, *The shortest path through many points*, Mathematical Proceedings of the Cambridge Philosophical Society 55, 299 (1959). [doi:10.1017/S0305004100034095](https://doi.org/10.1017/S0305004100034095)
+12. A. G. Percus and O. C. Martin, *Finite size and dimensional dependence in the Euclidean traveling salesman problem*, Physical Review Letters 76, 1188 (1996). [doi:10.1103/PhysRevLett.76.1188](https://doi.org/10.1103/PhysRevLett.76.1188)
