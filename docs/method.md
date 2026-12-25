@@ -151,11 +151,11 @@ This is the *annealed* mean [8]. It is good at high temperatures. But a place in
 
 **The cavity method.** Each place $i$ has to use exactly two roads. Let us see if the road between $i$ and $j$ is used. Imagine that the place $i$ does not know anything about $j$, only about its other neighbours $k$, and call $w_k$ the weight of using the road to each one of them. If the road to $j$ is used, $i$ needs one more. If not, it needs two. The ratio is
 
-$$m_{i \to j} = \frac{\sum_{k} w_k}{\sum_{k < l} w_k w_l}, \qquad w_k = e^{-d_{ik}/T}\, m_{k \to i}, \qquad k, l \neq j.$$
+$$m_{i \to j} = \frac{\sum_{k} w_k}{\sum_{k \lt l} w_k w_l}, \qquad w_k = e^{-d_{ik}/T}\, m_{k \to i}, \qquad k, l \neq j.$$
 
 Each place says $m$ to each other one, and hears what they say, until nothing changes. Then the probability of using a road is
 
-$$p_{ij} = \frac{y}{1 + y}, \qquad y = e^{-d_{ij}/T}\, m_{i \to j}\, m_{j \to i}, \qquad \langle C \rangle = \sum_{i<j} p_{ij}\, d_{ij}.$$
+$$p_{ij} = \frac{y}{1 + y}, \qquad y = e^{-d_{ij}/T}\, m_{i \to j}\, m_{j \to i}, \qquad \langle C \rangle = \sum_{i \lt j} p_{ij}\, d_{ij}.$$
 
 Krauth and Mézard [9] solved a tour with random distances in this way, and here the same equations are used for one real map. At a high temperature all the roads have a small probability, and the equations become $s_i = \sum_j e^{-d_{ij}/T} / s_j$, that is the exact theory of Dean, Lancaster and Majumdar [10] for many places. The tests compare both.
 
