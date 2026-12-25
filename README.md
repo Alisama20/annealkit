@@ -166,7 +166,7 @@ The simplest annealing turns around a piece between any two places. With 400 pla
 
 ## Other libraries
 
-How much longer than the shortest tour, with the options of the examples of each package:
+How much longer than the shortest tour, with the algorithms of the examples of each package. If somebody adjusts their options for each problem, they can do it better. The script is [`benchmarks/other_libraries.py`](benchmarks/other_libraries.py).
 
 | | `berlin52` | `kroA100` | `a280` |
 |---|---|---|---|

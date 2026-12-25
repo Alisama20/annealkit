@@ -1,4 +1,6 @@
-"""The same tours with other packages of Python, each one with its default options.
+"""The same tours with other packages of Python, each one with the algorithm of its examples.
+
+The options are simple ones, and not adjusted for each problem.
 
 It needs ``uv run --group others python benchmarks/other_libraries.py``.
 """
