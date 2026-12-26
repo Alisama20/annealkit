@@ -50,14 +50,18 @@ jobs:
       fail-fast: false
       matrix:
         script:
+          - benchmarks/experiments.py
           - benchmarks/known_optima.py
           - benchmarks/limit.py
           - benchmarks/routes.py
           - benchmarks/salesman.py
           - benchmarks/schedule.py
           - benchmarks/team.py
+          - benchmarks/workshop.py
+          - examples/bicycles.py
           - examples/dinner.py
           - examples/jobs.py
+          - examples/oven.py
           - examples/vans.py
     env:
       MPLBACKEND: agg
@@ -67,7 +71,7 @@ jobs:
       - uses: actions/cache@v6.1.0
         with:
           path: benchmarks/data
-          key: ${{ matrix.script }}-${{ hashFiles('benchmarks/known_optima.py', 'benchmarks/routes.py') }}
+          key: ${{ matrix.script }}-${{ hashFiles('benchmarks/known_optima.py', 'benchmarks/routes.py', 'benchmarks/workshop.py') }}
       - run: uv sync --all-extras
       - run: uv run python ${{ matrix.script }}
 

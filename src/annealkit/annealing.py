@@ -21,8 +21,6 @@ POWER = 0.25
 """The steps at each temperature are proportional to this power of the specific heat."""
 SHARES = 100
 """How many times the copies of a team are chosen again while they cool."""
-ALONE = 5
-"""A team has a copy for each ``ALONE * size**2`` steps. With fewer steps, one is not enough."""
 LARGEST = 32
 """Most copies of a team, if the user does not choose them."""
 
@@ -188,7 +186,7 @@ def anneal(
     if steps < 1 or runs < 1:
         raise ValueError("steps and runs must be at least 1")
     if team is None:
-        team = min(max(steps // (ALONE * problem.size**2), 1), LARGEST)
+        team = min(max(steps // (problem.alone * problem.size**2), 1), LARGEST)
     if team < 1:
         raise ValueError("a team needs at least one copy")
     first, *others = np.random.default_rng(seed).spawn(runs + 1)
@@ -301,6 +299,8 @@ def equilibrium(
     plan = _checked(temperatures)
     if (np.diff(plan) >= 0).any():
         raise ValueError("the temperatures must go from hot to cold")
+    if problem.exact is None:
+        raise ValueError("this problem has no moves with a way back, so it has no equilibrium")
     parts = 30
     each = int(steps) // parts
     if each < 1:

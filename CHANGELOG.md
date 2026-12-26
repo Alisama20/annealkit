@@ -2,6 +2,15 @@
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] - 2026-12-26
+
+- `Workshop` finds which machine does each task and when, with the hour when everything is ready, or with fines for what is late (#10).
+- `Experiments` finds the experiments that are far from each other, and each knob has a different value in each one (#11).
+- Comparisons with the best known plans of 112 published workshops, and with a published table of 184 designs of experiments. 29 of the designs are better than the ones of the table, and they are in `benchmarks/designs.json`.
+- The table of the README has the average of the runs, and not only the best one (#12).
+- A class can say how large it has to be for a team, with `alone`.
+- `equilibrium` gives an error if the moves of a problem do not have a way back.
+
 ## [0.2.0] - 2026-12-26
 
 - `anneal` cools a team of copies, and the bad ones are replaced by the good ones. They share the steps, so it takes the same time. `team` chooses how many, and with `team=1` it is the annealing of 0.1.0.

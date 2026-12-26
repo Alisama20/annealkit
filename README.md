@@ -15,7 +15,8 @@ In which order to do the jobs, who sits at each table, where to put each machine
 - **Any problem.** You write the cost as a Python function. [Numba](https://numba.pydata.org) compiles it, so it does millions of moves in a second.
 - **Nothing to adjust.** It finds the temperatures of your problem. You only choose how long to wait.
 - **A team, and not only one.** Some copies cool together, and the bad ones leave their place to the good ones. With the same steps it is closer to the best state.
-- **The best known results.** In published problems of five kinds: tours, vehicles, jobs, factories and networks. See the [table](#accuracy).
+- **Ready to use** for [tours](#quick-start), [vehicles](#vehicles-that-deliver-something), [workshops](#a-workshop-with-some-machines) and [experiments](#which-experiments-to-do).
+- **Compared with the best known results** in seven kinds of published problems, and in 29 of them it found something better. See the [table](#accuracy).
 - **A problem is also a piece of matter.** Measure its specific heat and its entropy at any temperature, with errors that are true.
 - **A theory without simulation.** For a tour, `expected_length` gives the mean length at any temperature, and it has no parameters.
 
@@ -65,9 +66,50 @@ found.cost  # 6.06, the length of all of them
 
 A route can also have a maximum length, with `longest`. And with `distances` you can give a table of times, that can be different in each direction.
 
+## A workshop with some machines
+
+Three bicycles go through the saw, a welder and the paint, in this order. There are two welders, and the old one is slower. Which machine does each task, and when?
+
+```python
+SAW, WELDER, OLD_WELDER, PAINT = range(4)
+bicycles = [
+    [(SAW, 3), [(WELDER, 6), (OLD_WELDER, 9)], (PAINT, 2)],  # the machine and the hours
+    [(SAW, 2), [(WELDER, 5), (OLD_WELDER, 7)], (PAINT, 4)],
+    [(SAW, 1), [(WELDER, 4), (OLD_WELDER, 6)], (PAINT, 3)],
+]
+
+found = ak.anneal(ak.Workshop(bicycles), seed=0)
+
+found.cost  # 16.0, the hour when everything is ready
+found.state[0]  # Task(job=2, step=0, machine=0, start=0.0, end=1.0)
+```
+
+If somebody waits for them, give the hour when each one is `due`. Then the cost is how late they are, and with `fines` an hour is not equally bad for all:
+
+```python
+ak.anneal(ak.Workshop(bicycles, due=[12, 10, 8], fines=[1, 5, 1]), seed=0).cost  # 15.0
+```
+
+<img width="860" alt="Two plans for eight bicycles and five machines. If the first one is what is due first, they are 17 hours late in total. With annealkit, 11 hours" src="docs/images/workshop.png">
+
+## Which experiments to do
+
+You want to know how a cake depends on the temperature and the time of the oven, and you can bake twelve. If you use a grid, you only try four temperatures. It is better to try twelve of each, and to have the experiments far from each other:
+
+```python
+oven = [(160, 215), (10, 65)]  # degrees and minutes
+found = ak.anneal(ak.Experiments(oven, runs=12), seed=0)
+
+found.state[:3]  # [[160, 45], [165, 20], [170, 60]]
+```
+
+<img width="860" alt="Twelve experiments in three ways. A grid has 4 temperatures, and the nearest experiment is at 15. At random with each value once there are 12 temperatures, but some are at 7. The ones of annealkit also have 12, and all are at 18 or more" src="docs/images/experiments.png">
+
+It is also what you want for the first points of a slow simulation. With 20 of them, the error of the prediction between the points goes down from 32 % to 18 % in a function that is common in the tests, if you compare it with points at random. In a table that other people published [21], 29 of the 184 designs are now better: they are in [`benchmarks/designs.json`](benchmarks/designs.json).
+
 ## Your own problem
 
-A workshop has 50 jobs. Each one takes some hours, has a day to be ready, and a fine for each hour of delay. In which order? Write the price of an order:
+A machine has 50 jobs. Each one takes some hours, has a day to be ready, and a fine for each hour of delay. In which order? Write the price of an order:
 
 ```python
 def price(order, hours, due, fine):
@@ -185,21 +227,37 @@ The shortest tour of $N$ random places in a square is $\beta \sqrt{N A}$ long if
 
 ## Accuracy
 
-Each row is a script in [`benchmarks/`](benchmarks), and CI runs all of them.
+Each row is a script in [`benchmarks/`](benchmarks), and CI runs all of them. The numbers are how much worse than the best known result it is, in one run and in the best of some runs.
+
+| | One run, on average | Best run | Best known result |
+|---|---|---|---|
+| Tours of 52 and 100 places | 0 % | the same, of 16 | the shortest one [6] |
+| Tours of 150 and 280 places | 0.3 % and 0.01 % | the same, of 16 | the shortest one [6] |
+| Tour of 442 places | 0.5 % | 0.1 %, of 16 | the shortest one [6] |
+| 27 problems of vehicles with 31 to 79 places | ROUTES_A | the same in 21, of 8 | the shortest ones [14] |
+| 7 problems of vehicles with 50 to 199 places | ROUTES_B | 0 to 2 %, of 8 | [15] |
+| 125 machines with 40 jobs | | the same in 122, of 8 | [7] |
+| 80 workshops of 15 × 15 to 100 × 20 | 0.0 to 3.6 % | 0.0 to 3.1 %, of 4 | [16, 17] |
+| 10 workshops where some machines can do a task | FLEX | FLEXB | [17, 18] |
+| 22 workshops with fines | FINES | FINESB | [19] |
+| 184 designs of experiments | | better in 29, the same in 114 | [21] |
+| 30 factories, `nug30` | 0.2 % | the same, of 16 | the best one [8] |
+| Network of 800 points in two parts, `G1` | 0.1 % | the same, of 16 | [9] |
+
+And what it measures at a temperature:
 
 | | annealkit | Compared with |
 |---|---|---|
-| Tours of 52, 100, 150 and 280 places | the best one | the shortest one [6] |
-| Tour of 442 places | 50 827 | 50 778, the shortest one [6] |
-| 27 problems of vehicles with 31 to 79 places | the best one in 21 | the best ones [14] |
-| 7 problems of vehicles with 50 to 199 places | the best one in 3, and the others 0.1 to 2 % longer | the best known ones [15] |
-| 125 workshops with 40 jobs | the best one in 122 | the best known ones [7] |
-| 30 factories, `nug30` | 6124 | 6124, the best one [8] |
-| Network of 800 points in two parts, `G1` | 11 624 links | 11 624, the best known one [9] |
 | Mean, heat and entropy of small problems | the same | all the states, one by one |
 | Shortest tour of many places | 0.7127 ± 0.0005 | 0.7124 [4], 0.7120 ± 0.0002 [5] |
 
-The tours are the best of 16 runs. One run alone is 0.3 % longer in `ch150`, and 0.5 % longer in the one of 442 places.
+The best run depends on luck, so look at the average if you compare two programs. In the 80 workshops, a run of some seconds is closer to the best plan than a neural network that was trained for this [20]:
+
+| Jobs × machines | 15 × 15 | 20 × 15 | 20 × 20 | 30 × 15 | 30 × 20 | 50 × 15 | 50 × 20 | 100 × 20 |
+|---|---|---|---|---|---|---|---|---|
+| annealkit, one run | 1.6 % | 2.6 % | 2.4 % | 2.2 % | 3.6 % | 0.4 % | 0.5 % | TA |
+| Neural network [20] | 6.2 % | 8.3 % | 9.0 % | 9.0 % | 12.6 % | 4.6 % | 6.5 % | 3.0 % |
+| CP-SAT, up to one hour [20] | 0.1 % | 0.2 % | 0.7 % | 2.1 % | 2.8 % | 0.0 % | 2.8 % | 3.9 % |
 
 The simplest annealing turns around a piece between any two places. With 400 places and 7 million steps its tours are 4 % longer than the best one, and the ones of `annealkit` 1 %. The difference is to join places that are near, and to move also small pieces. See [how it works](docs/method.md).
 
@@ -217,7 +275,8 @@ How much longer than the shortest tour, with the algorithms of the examples of e
 
 - If you only want a tour, use LKH: it is made for that, and with thousands of places it is better than this package.
 - If you only want routes of vehicles, use [PyVRP](https://github.com/PyVRP/PyVRP), that is also made for that.
-- If your problem has many rules and you need a proof, [OR-Tools](https://github.com/google/or-tools) is a good option.
+- If your problem has many rules or you need a proof, use CP-SAT, that is in [OR-Tools](https://github.com/google/or-tools). For a workshop with less than 20 jobs, it finds the best plan and it proves it.
+- If you want experiments in a second, [`scipy.stats.qmc`](https://docs.scipy.org/doc/scipy/reference/stats.qmc.html) has good ones: with 60 or 80 of them they predict as well as the ones of this package.
 - If your cost is a smooth function of a few numbers, use [`scipy.optimize`](https://docs.scipy.org/doc/scipy/reference/optimize.html).
 - `annealkit` is for the rest: a cost that you can write, and nobody has a program for it.
 
@@ -238,6 +297,12 @@ How much longer than the shortest tour, with the algorithms of the examples of e
 13. W. Wang, J. Machta and H. G. Katzgraber, *Comparing Monte Carlo methods for finding ground states of Ising spin glasses: population annealing, simulated annealing, and parallel tempering*, Physical Review E 92, 013303 (2015). [doi:10.1103/PhysRevE.92.013303](https://doi.org/10.1103/PhysRevE.92.013303)
 14. P. Augerat and others, *Computational results with a branch and cut code for the capacitated vehicle routing problem*, Université Joseph Fourier, Grenoble (1995). The files are the ones of [CVRPLIB](http://vrp.atd-lab.inf.puc-rio.br).
 15. N. Christofides, A. Mingozzi and P. Toth, *The vehicle routing problem*, in *Combinatorial Optimization*, Wiley, 315 (1979).
+16. É. Taillard, *Benchmarks for basic scheduling problems*, European Journal of Operational Research 64, 278 (1993). [doi:10.1016/0377-2217(93)90182-M](https://doi.org/10.1016/0377-2217(93)90182-M)
+17. ScheduleOpt, *Benchmarks*, with the best plans that are known today. [github.com/ScheduleOpt/benchmarks](https://github.com/ScheduleOpt/benchmarks)
+18. P. Brandimarte, *Routing and scheduling in a flexible job shop by tabu search*, Annals of Operations Research 41, 157 (1993). [doi:10.1007/BF02023073](https://doi.org/10.1007/BF02023073)
+19. K. Bülbül, *A hybrid shifting bottleneck-tabu search heuristic for the job shop total weighted tardiness problem*, Computers & Operations Research 38, 967 (2011). [doi:10.1016/j.cor.2010.09.015](https://doi.org/10.1016/j.cor.2010.09.015)
+20. C. Zhang and others, *Deep reinforcement learning guided improvement heuristic for job shop scheduling*, International Conference on Learning Representations (2024). [arXiv:2211.10936](https://arxiv.org/abs/2211.10936)
+21. P. Bergé, K. Le Guiban, A. Rimmel and J. Tomasik, *On simulated annealing dedicated to maximin Latin hypercube designs* (2016). [arXiv:1608.07225](https://arxiv.org/abs/1608.07225)
 
 The annealing is the one of Kirkpatrick, Gelatt and Vecchi [10], and Bonomi and Lutton [11] were the first to join only near places in a tour.
 

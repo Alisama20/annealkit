@@ -9,6 +9,8 @@
 - [A team of copies](#a-team-of-copies)
 - [The moves of a tour](#the-moves-of-a-tour)
 - [Routes of vehicles](#routes-of-vehicles)
+- [A workshop](#a-workshop)
+- [Which experiments to do](#which-experiments-to-do)
 - [The errors](#the-errors)
 - [The theory](#the-theory)
 - [The shortest tour of many places](#the-shortest-tour-of-many-places)
@@ -154,7 +156,7 @@ $n_k$ is not a whole number. `anneal` takes one random number $u$ for all the te
 
 **Why it helps.** A walk that goes into a bad valley when it is cold cannot leave it. In a team, the copies in that valley disappear. With only one copy you find it at the end, and all the steps are lost.
 
-**How many copies.** The copies share the steps, so with too many of them each one cools too fast. A walk alone needs a number of steps that grows with the size of the problem, and for tours, factories, jobs and a spin glass I found that one copy for each $5 N^2$ steps is a good rule, up to 32. With the 20 000 steps for each item that are the default, it is 32 copies for 100 items, 10 for 400, and 1 for more than 2000.
+**How many copies.** The copies share the steps, so with too many of them each one cools too fast. A walk alone needs a number of steps that grows with the size of the problem, and for tours, factories, jobs and a spin glass I found that one copy for each $5 N^2$ steps is a good rule, up to 32. With the 20 000 steps for each item that are the default, it is 32 copies for 100 items, 10 for 400, and 1 for more than 2000. For a workshop and for the design of experiments a team does not help so soon, and there it is one copy for each $20 N^2$ steps. In a problem of yours it is the number `alone`.
 
 Wang, Machta and Katzgraber [14] compared it with other methods for a spin glass. Another idea is to have many temperatures at the same time and to exchange the copies. I tried it first, and with the same steps it was worse than one annealing in tours, factories and the spin glass.
 
@@ -189,6 +191,55 @@ All the routes of `Routes` are one list. With $n$ places and $K$ vehicles there 
 A vehicle with too much load is allowed, but it has a fine: the longest distance of the map, and the same again for each time that what does not fit is as large as a mean load. It can go through these states when it is hot, and not when it is cold. A route that is longer than `longest` has a fine too. If there is a fine in the answer, there is a warning.
 
 The cost is calculated again in each step, that is as long as the list. For 200 places it does two million steps in a second with each core.
+
+## A workshop
+
+Each job is a list of tasks that go one after the other, and each task needs a machine for some hours. A machine does one task at a time. The plan is to say in which order each machine does its tasks. Then each one begins as soon as its job and its machine are free:
+
+```math
+s_o = \max\left(s_{j(o)} + h_{j(o)},\; s_{m(o)} + h_{m(o)}\right),
+```
+
+where $j(o)$ is the task before $o$ in its job, and $m(o)$ the one before in its machine. The cost is when the last job ends, or the sum of the fines $`\sum_j f_j \max(0, C_j - d_j)`$ if the jobs are due at $d_j$.
+
+**Only some moves are useful.** Begin at the end of the last job and go back. The task before was waiting for its job or for its machine, and that one for another, until one that begins at the hour zero. In this path there are no pauses, so its length is the cost. It is called the critical path. If a change does not touch it, the last job ends at the same time or later. So a move of `Workshop` does this:
+
+1. Take one of the critical paths at random. If there are fines, begin from a job that is late, and the ones that cost more are chosen more often.
+2. Take two tasks of the path that are neighbours in a machine, and change their order. Or take a task of the path to another machine that can do it.
+3. If three or more tasks follow each other in the same machine, a change in the middle does not end the path earlier. So take only the first two or the last two. With fines this is not done, because the change can be good for another job.
+4. One in five times, take any task to another machine. It leaves room in its old machine.
+
+Van Laarhoven, Aarts and Lenstra [15] found that the change of two neighbours of the critical path always gives a plan that is possible. If the first one had to end before the second one for another reason, there would be another path between them with more tasks, that is longer, and this one would not be critical. If a task takes no time at all, it can fail, so the program checks it. The rule of the blocks is of Nowicki and Smutnicki [16].
+
+**What is calculated again.** The state has a list of all the tasks where each one goes after the ones that it waits for. A change of $u$ and $v$ only moves the tasks between them in the list, and only the tasks from there to the end have a new hour. With 225 tasks a move takes about 2 µs.
+
+This way back is not proposed equally, and the paths change with each move. So a workshop has a best plan but not an `equilibrium`.
+
+## Which experiments to do
+
+There are $n$ experiments and $k$ knobs. Each knob takes the values $0, 1, \dots, n - 1$, each one once. This is a Latin hypercube [17]: if in the end only one knob is important, you have tried $n$ values of it. There are $(n!)^{k-1}$ of them, and many are bad: with the same order in all the knobs, they are all in a diagonal.
+
+The good ones have the experiments far from each other. The distance between $a$ and $b$ is
+
+```math
+d_{ab}^2 = \sum_{i=1}^{k} (x_{ai} - x_{bi})^2,
+```
+
+and we want the largest value of the smallest distance. As a cost this is not good, because most of the moves do not change it. Morris and Mitchell [18] used
+
+```math
+\phi = \sum_{a \lt b} \left(\frac{\bar{d}}{d_{ab}}\right)^{10},
+```
+
+where the pairs that are near count much more than the other ones. A move exchanges the values of two experiments in one knob. Half of the times the two values are consecutive. The state has also the table with all the distances, so a move only looks at $2(n-2)$ of them.
+
+**To look for a record** there is another cost. All the Latin hypercubes have the same sum of distances, so if a pair is nearer another one is farther. With `apart` the program says a distance $D$, and the cost is what is missing:
+
+```math
+C = \sum_{a \lt b} \max(0,\, D - d_{ab}^2).
+```
+
+If the cost is zero, there is a design with the distance $D$. Then ask for $D + 1$. The square of what is missing works worse.
 
 ## The errors
 
@@ -260,3 +311,7 @@ The result is $\beta = 0.7127 \pm 0.0005$.
 12. A. G. Percus and O. C. Martin, *Finite size and dimensional dependence in the Euclidean traveling salesman problem*, Physical Review Letters 76, 1188 (1996). [doi:10.1103/PhysRevLett.76.1188](https://doi.org/10.1103/PhysRevLett.76.1188)
 13. K. Hukushima and Y. Iba, *Population annealing and its application to a spin glass*, AIP Conference Proceedings 690, 200 (2003). [doi:10.1063/1.1632130](https://doi.org/10.1063/1.1632130)
 14. W. Wang, J. Machta and H. G. Katzgraber, *Comparing Monte Carlo methods for finding ground states of Ising spin glasses: population annealing, simulated annealing, and parallel tempering*, Physical Review E 92, 013303 (2015). [doi:10.1103/PhysRevE.92.013303](https://doi.org/10.1103/PhysRevE.92.013303)
+15. P. J. M. van Laarhoven, E. H. L. Aarts and J. K. Lenstra, *Job shop scheduling by simulated annealing*, Operations Research 40, 113 (1992). [doi:10.1287/opre.40.1.113](https://doi.org/10.1287/opre.40.1.113)
+16. E. Nowicki and C. Smutnicki, *A fast taboo search algorithm for the job shop problem*, Management Science 42, 797 (1996). [doi:10.1287/mnsc.42.6.797](https://doi.org/10.1287/mnsc.42.6.797)
+17. M. D. McKay, R. J. Beckman and W. J. Conover, *A comparison of three methods for selecting values of input variables in the analysis of output from a computer code*, Technometrics 21, 239 (1979). [doi:10.2307/1268522](https://doi.org/10.2307/1268522)
+18. M. D. Morris and T. J. Mitchell, *Exploratory designs for computational experiments*, Journal of Statistical Planning and Inference 43, 381 (1995). [doi:10.1016/0378-3758(94)00035-T](https://doi.org/10.1016/0378-3758(94)00035-T)

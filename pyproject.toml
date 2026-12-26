@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "annealkit"
-description = "Optimisation in Python: write what you want to minimise as a function, and simulated annealing finds the best state. With the salesman, the specific heat and a theory"
+description = "Optimisation in Python: write what you want to minimise as a function, and simulated annealing finds the best state. For tours, vehicles, workshops, experiments and your own problem"
 requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -14,6 +14,10 @@ keywords = [
     "optimisation",
     "simulated-annealing",
     "combinatorial-optimization",
+    "job-shop-scheduling",
+    "scheduling",
+    "design-of-experiments",
+    "latin-hypercube",
     "travelling-salesman-problem",
     "traveling-salesman-problem",
     "tsp",
