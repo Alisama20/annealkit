@@ -12,7 +12,7 @@ plates it is the one of J. Gardeyn and T. Wauters (2022), table 1. The files are
 2DPackLib.
 
 Without options it does some of the problems. With ``--all`` it does all of them with more steps,
-that takes an hour. With ``--rolls``, ``--plates`` or ``--saw`` it does only that part.
+that takes about two hours. With ``--rolls``, ``--plates`` or ``--saw`` it does only that part.
 """
 
 import sys
