@@ -26,9 +26,9 @@ GSET = "https://web.stanford.edu/~yyye/yyye/Gset/"
 TOURS = {"berlin52": 7542, "kroA100": 21282, "ch150": 6528, "a280": 2579, "pcb442": 50778}
 
 
-def read(site: str, name: str) -> str:
-    """Return a file, and download it if it is the first time."""
-    path = DATA / name
+def fetch(site: str, name: str) -> Path:
+    """Return where a file is, and download it if it is the first time."""
+    path = DATA / Path(name).name
     if not path.exists():
         DATA.mkdir(exist_ok=True)
         for wait in (2, 10, 30, 60, 0):
@@ -40,7 +40,11 @@ def read(site: str, name: str) -> str:
                 if not wait:
                     raise
                 time.sleep(wait)
-    return path.read_text()
+    return path
+
+
+def read(site: str, name: str) -> str:
+    return fetch(site, name).read_text()
 
 
 def places(name: str) -> np.ndarray:

@@ -2,6 +2,13 @@
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.4.0] - 2026-12-26
+
+- `Plates` cuts pieces from plates or from a roll with little waste. The pieces can turn or not, and it counts what the tool takes away (#14).
+- With `saw=True` each cut goes from one side to the other, as in a panel saw or a guillotine (#15).
+- Comparisons with the best known results of 21 rolls and of 500 problems of plates, and with rectpack.
+- An example with the boards of some furniture, and a new part of the notebook.
+
 ## [0.3.0] - 2026-12-26
 
 - `Workshop` finds which machine does each task and when, with the hour when everything is ready, or with fines for what is late (#10).

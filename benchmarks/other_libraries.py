@@ -1,4 +1,4 @@
-"""The same tours with other packages of Python, each one with the algorithm of its examples.
+"""The same tours and plates with other packages, each one with the algorithm of its examples.
 
 The options are simple ones, and not adjusted for each problem.
 
@@ -10,7 +10,9 @@ import time
 
 import elkai
 import numpy as np
+import rectpack
 from known_optima import TOURS, places, rounded
+from plates import BEST, problems
 from python_tsp.heuristics import solve_tsp_simulated_annealing
 from simanneal import Annealer
 from sko.SA import SA_TSP
@@ -57,6 +59,28 @@ def with_annealkit(d: np.ndarray) -> list[int]:
     return list(ak.anneal(ak.Tour(distances=d), seed=0).state)
 
 
+def plates_with_rectpack() -> None:
+    """Count the plates of the 500 problems. The ones of annealkit are in plates.py."""
+    rules = {
+        "any cut": ("MaxRectsBssf", "MaxRectsBl", "MaxRectsBaf", "SkylineBlWm"),
+        "a saw": ("GuillotineBssfSas", "GuillotineBafSas", "GuillotineBssfLlas"),
+    }
+    sets = problems("CLASS")
+    print("\nplates that 500 problems need with rectpack. The best known result is", sum(BEST))
+    for cut, names in rules.items():
+        for name in names:
+            plates = 0
+            for size, pieces in sets.values():
+                packer = rectpack.newPacker(rotation=False, pack_algo=getattr(rectpack, name))
+                for width, height, many in pieces.tolist():
+                    for _ in range(many):
+                        packer.add_rect(width, height)
+                packer.add_bin(*size, count=float("inf"))
+                packer.pack()
+                plates += len(packer)
+            print(f"{cut:8s} {name:20s} {plates}")
+
+
 def main() -> None:
     random.seed(0)
     np.random.seed(0)  # scikit-opt uses it
@@ -81,6 +105,7 @@ def main() -> None:
                   f" {seconds:7.2f} s", flush=True)  # fmt: skip
             if package == "annealkit":
                 assert length <= 1.03 * TOURS[name]
+    plates_with_rectpack()
 
 
 if __name__ == "__main__":
