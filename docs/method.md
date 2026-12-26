@@ -6,7 +6,9 @@
 - [Annealing](#annealing)
 - [A tour is a piece of matter](#a-tour-is-a-piece-of-matter)
 - [The temperatures](#the-temperatures)
+- [A team of copies](#a-team-of-copies)
 - [The moves of a tour](#the-moves-of-a-tour)
+- [Routes of vehicles](#routes-of-vehicles)
 - [The errors](#the-errors)
 - [The theory](#the-theory)
 - [The shortest tour of many places](#the-shortest-tour-of-many-places)
@@ -122,15 +124,39 @@ The slope of $\langle C \rangle$ with $\beta = 1/T$ is minus the variance, that 
 2. It cools quickly, with a tenth of the steps, and measures the cost and the heat. It finishes when what is left to gain, the heat multiplied by the temperature, is 0.01 % of what it has gained.
 3. It begins again and does the rest of the steps between these two temperatures. The steps at each one are proportional to $c^{1/4}$.
 
-The last number is not very important. I compared some powers in three problems, with 256 runs in each number. This is the mean excess over the best state, in %:
+The last number is not very important. I compared some powers in three problems, with 1024 runs in each number and only one copy. This is the mean excess over the best state, in %:
 
 | | $c^0$ | $c^{1/4}$ | $c^{1/2}$ | $c^1$ |
 |---|---|---|---|---|
-| tours of 200 places | 1.04 | 1.03 | 1.07 | 1.17 |
-| 30 factories | 0.33 | 0.34 | 0.36 | 0.37 |
-| spin glass of 6 × 6 × 6 | 1.08 | 1.01 | 1.08 | 1.15 |
+| tours of 200 places | 1.01 | 1.04 | 1.05 | 1.13 |
+| 30 factories | 0.32 | 0.34 | 0.34 | 0.38 |
+| spin glass of 6 × 6 × 6 | 1.09 | 1.05 | 1.01 | 1.11 |
 
-The errors are about 0.04, so the first three are almost equal. The important part is to begin and to finish at the right temperatures. The script is [`benchmarks/schedule.py`](../benchmarks/schedule.py).
+The errors are from 0.01 to 0.03, so the first three are almost equal. The important part is to begin and to finish at the right temperatures. The script is [`benchmarks/schedule.py`](../benchmarks/schedule.py).
+
+## A team of copies
+
+Take $M$ copies of the problem at the temperature $T$, each one in a state that has the probability of Boltzmann. Now it is a little colder, $T'$. The probability of a state $x$ changes by the factor
+
+```math
+\frac{p'(x)}{p(x)} = \frac{Z}{Z'}\, e^{-\Delta\beta\, C(x)}, \qquad \Delta\beta = \frac{1}{T'} - \frac{1}{T}.
+```
+
+So instead of waiting for the walks to find the new probability, choose the copies again. The copy $k$ appears
+
+```math
+n_k = M \frac{e^{-\Delta\beta\, C(x_k)}}{\sum_j e^{-\Delta\beta\, C(x_j)}}
+```
+
+times in the mean. The good ones appear twice or more, and the bad ones disappear. This is population annealing, of Hukushima and Iba [13]. Then each copy walks at $T'$, and the ones that were equal are different again.
+
+$n_k$ is not a whole number. `anneal` takes one random number $u$ for all the team, and the copy $k$ appears as many times as there are whole numbers between $`u + n_1 + \dots + n_{k-1}`$ and $`u + n_1 + \dots + n_k`$. In this way it is always one of the two whole numbers that are nearest to $n_k$, and its mean is exactly $n_k$. The team is chosen again 100 times while it cools.
+
+**Why it helps.** A walk that goes into a bad valley when it is cold cannot leave it. In a team, the copies in that valley disappear. With only one copy you find it at the end, and all the steps are lost.
+
+**How many copies.** The copies share the steps, so with too many of them each one cools too fast. A walk alone needs a number of steps that grows with the size of the problem, and for tours, factories, jobs and a spin glass I found that one copy for each $5 N^2$ steps is a good rule, up to 32. With the 20 000 steps for each item that are the default, it is 32 copies for 100 items, 10 for 400, and 1 for more than 2000.
+
+Wang, Machta and Katzgraber [14] compared it with other methods for a spin glass. Another idea is to have many temperatures at the same time and to exchange the copies. I tried it first, and with the same steps it was worse than one annealing in tours, factories and the spin glass.
 
 ## The moves of a tour
 
@@ -141,7 +167,7 @@ The simplest move [5] takes two roads away and turns around the piece between th
 3. The other half, take the piece of one, two or three places that begins in $a$, and put it next to $b$, in one of the two directions.
 4. Once in 50 times, $b$ is any place.
 
-Bonomi and Lutton [6] had the idea of joining only near places, and Johnson and McGeoch [7] studied it in detail. With 400 places and 7 million steps in both cases, the mean of $C/\sqrt{N}$ is 0.777 with the simplest moves, and 0.749 with these ones. The best tour that I know has 0.741.
+Bonomi and Lutton [6] had the idea of joining only near places, and Johnson and McGeoch [7] studied it in detail. With 400 places and 7 million steps in both cases, the mean of $C/\sqrt{N}$ is 0.774 with the simplest moves, and 0.748 with these ones. The best tour that I know has 0.741.
 
 These moves are not symmetric. Perhaps $b$ is one of the 6 nearest places of $a$, but the old neighbour of $a$ is not, and then the way back is never proposed. To find the best tour this is not important. But for the equilibrium it is, so `equilibrium` uses the rule of Hastings. If $a$ leaves its old neighbour $s$ to be next to $b$, then
 
@@ -150,6 +176,19 @@ These moves are not symmetric. Perhaps $b$ is one of the 6 nearest places of $a$
 ```
 
 because the way back is the same move with the same $a$, that goes back to $s$. Here $f = 1/2$ is how often $b$ is any place. It has to be large: at a high temperature only these moves change something.
+
+## Routes of vehicles
+
+All the routes of `Routes` are one list. With $n$ places and $K$ vehicles there are $n + K - 1$ items: the places, and $K - 1$ marks that mean *go back to the depot*. So a move does not need to know if the two places are in the same route.
+
+1. Take an item at random. Four times of five, the other one is one of its 10 nearest places. If not, it is any item.
+2. With a probability of 40 %, a piece of one, two or three items goes after the other one, in one of the two directions.
+3. With 30 %, the piece between them turns around. If there is a mark inside, the two routes exchange their ends.
+4. With 30 %, they change their places.
+
+A vehicle with too much load is allowed, but it has a fine: the longest distance of the map, and the same again for each time that what does not fit is as large as a mean load. It can go through these states when it is hot, and not when it is cold. A route that is longer than `longest` has a fine too. If there is a fine in the answer, there is a warning.
+
+The cost is calculated again in each step, that is as long as the list. For 200 places it does two million steps in a second with each core.
 
 ## The errors
 
@@ -203,7 +242,7 @@ They did not find $\beta$, but they estimated 0.749. Percus and Martin [12] foun
 - **Small maps.** With 50 places or fewer it finds the shortest tour, so there is no error of the search. The correction is known [12]: $`C^*/\sqrt{N} = \beta\,(1 + \frac{1}{8N})(1 - \frac{0.0171}{N} - \frac{1.048}{N^2})`$.
 - **Without the luck of the map.** If the places of a map are by chance far from each other, the tour is longer. The mean distance $D$ to the two nearest places says how much, and its real mean is known: $`\frac{5}{8}\,\Gamma(N) / \Gamma(N + \frac{1}{2})`$. So subtract the part of the length that follows $D$. The error is two or three times smaller, that is the same as five times more maps.
 
-The result is $\beta = 0.7129 \pm 0.0005$.
+The result is $\beta = 0.7127 \pm 0.0005$.
 
 ## References
 
@@ -219,3 +258,5 @@ The result is $\beta = 0.7129 \pm 0.0005$.
 10. D. S. Dean, D. Lancaster and S. N. Majumdar, *Statistical mechanics of combinatorial optimization problems with site disorder*, Physical Review E 72, 026125 (2005). [doi:10.1103/PhysRevE.72.026125](https://doi.org/10.1103/PhysRevE.72.026125)
 11. J. Beardwood, J. H. Halton and J. M. Hammersley, *The shortest path through many points*, Mathematical Proceedings of the Cambridge Philosophical Society 55, 299 (1959). [doi:10.1017/S0305004100034095](https://doi.org/10.1017/S0305004100034095)
 12. A. G. Percus and O. C. Martin, *Finite size and dimensional dependence in the Euclidean traveling salesman problem*, Physical Review Letters 76, 1188 (1996). [doi:10.1103/PhysRevLett.76.1188](https://doi.org/10.1103/PhysRevLett.76.1188)
+13. K. Hukushima and Y. Iba, *Population annealing and its application to a spin glass*, AIP Conference Proceedings 690, 200 (2003). [doi:10.1063/1.1632130](https://doi.org/10.1063/1.1632130)
+14. W. Wang, J. Machta and H. G. Katzgraber, *Comparing Monte Carlo methods for finding ground states of Ising spin glasses: population annealing, simulated annealing, and parallel tempering*, Physical Review E 92, 013303 (2015). [doi:10.1103/PhysRevE.92.013303](https://doi.org/10.1103/PhysRevE.92.013303)

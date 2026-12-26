@@ -52,10 +52,13 @@ jobs:
         script:
           - benchmarks/known_optima.py
           - benchmarks/limit.py
+          - benchmarks/routes.py
           - benchmarks/salesman.py
           - benchmarks/schedule.py
+          - benchmarks/team.py
           - examples/dinner.py
           - examples/jobs.py
+          - examples/vans.py
     env:
       MPLBACKEND: agg
     steps:

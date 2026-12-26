@@ -19,6 +19,12 @@ SHARE = 0.1
 """Part of the steps for the first quick cooling."""
 POWER = 0.25
 """The steps at each temperature are proportional to this power of the specific heat."""
+SHARES = 100
+"""How many times the copies of a team are chosen again while they cool."""
+ALONE = 5
+"""A team has a copy for each ``ALONE * size**2`` steps. With fewer steps, one is not enough."""
+LARGEST = 32
+"""Most copies of a team, if the user does not choose them."""
 
 
 class Walker:
@@ -144,6 +150,7 @@ def anneal(
     *,
     steps: int | None = None,
     temperatures: ArrayLike | None = None,
+    team: int | None = None,
     runs: int = 1,
     seed: int | None = None,
 ) -> Found:
@@ -159,6 +166,11 @@ def anneal(
     temperatures
         From hot to cold, all with the same number of steps. By default they are chosen by a quick
         cooling with a tenth of the steps.
+    team
+        How many copies cool together in each run. They share the steps, so it does not take longer.
+        While they cool, the copies that are worse leave their place to the ones that are better.
+        With 1 it is the usual annealing. By default there are more copies if the problem is small
+        for the steps that it has, up to 32.
     runs
         How many times to do it, each one with other random numbers and in several threads.
     seed
@@ -170,40 +182,62 @@ def anneal(
     >>> cities = np.random.default_rng(0).random((100, 2))
     >>> found = ak.anneal(ak.Tour(cities), runs=4, seed=0)
     >>> print(found.costs.round(3))
-    [7.872 7.899 7.937 7.907]
+    [7.886 7.898 7.872 7.893]
     """
     steps = 20_000 * problem.size if steps is None else int(steps)
     if steps < 1 or runs < 1:
         raise ValueError("steps and runs must be at least 1")
+    if team is None:
+        team = min(max(steps // (ALONE * problem.size**2), 1), LARGEST)
+    if team < 1:
+        raise ValueError("a team needs at least one copy")
     first, *others = np.random.default_rng(seed).spawn(runs + 1)
     if temperatures is None:
         begin, plan, each = _plan(problem, steps, first)
-        walkers = [begin]
     else:
         plan = _checked(temperatures)
         each = np.full(len(plan), max(1, steps // len(plan)), dtype=np.int64)
-        walkers = []
+    team = min(team, int(each.min()))
+    each = each // team
 
-    def run(rng: np.random.Generator) -> tuple[Walker, Path]:
-        walker = Walker(problem, problem.moves, rng)
-        cost, variance, accepted = walker.walk(plan, each).T
-        return walker, Path(plan, cost, variance / plan**2, accepted)
-
-    done = [run(others[0])]  # alone, because the first one compiles
+    done = [_cool(problem, plan, each, team, others[0])]  # alone, because it compiles
     if runs > 1:
         with ThreadPoolExecutor() as pool:
-            done += pool.map(run, others[1:])
-    costs = np.array([_exact(walker) for walker, _ in done])
+            done += pool.map(lambda rng: _cool(problem, plan, each, team, rng), others[1:])
+    states = [state for state, _ in done]
+    costs = np.array([_exact(problem, state) for state in states])
     best = int(np.argmin(costs))
-    winner, path = done[best]
-    for walker in walkers:  # the quick cooling was lucky
-        if _exact(walker) < costs[best]:
-            winner = walker
-    return Found(problem.answer(winner.kept), _exact(winner), costs, path)
+    winner = states[best]
+    if temperatures is None and _exact(problem, begin.kept) < costs[best]:
+        winner = begin.kept  # the quick cooling was lucky
+    return Found(problem.answer(winner), _exact(problem, winner), costs, done[best][1])
 
 
-def _exact(walker: Walker) -> float:
-    return float(walker.problem.cost(walker.kept, *walker.problem.data))
+def _cool(
+    problem: Problem, plan: Floats, each: NDArray[np.int64], team: int, rng: np.random.Generator
+) -> tuple[Array, Path]:
+    """Cool a team of copies, and return the best state that they saw."""
+    copies = [Walker(problem, problem.moves, rng) for _ in range(team)]
+    states, kept, now = (
+        np.stack([getattr(one, name) for one in copies]) for name in ("state", "kept", "now")
+    )
+    parts = np.linspace(0, len(plan), min(SHARES, len(plan)) + 1).astype(np.int64)
+    out = np.empty((team, len(plan), 3))
+    m = problem.moves
+    functions = (m.propose, m.apply, m.odds, problem.cost)
+    walk = (rng, states, kept, now, plan, each, parts, out, *functions)
+    if problem.change is None:
+        _engine.team_with_cost(*walk, problem.data)
+    else:
+        _engine.team_with_change(*walk, problem.change, problem.data)
+    cost, variance, accepted = out.transpose(2, 0, 1)
+    heat = (variance.mean(axis=0) + cost.var(axis=0)) / plan**2
+    path = Path(plan, cost.mean(axis=0), heat, accepted.mean(axis=0))
+    return kept[np.argmin(now[:, 1])], path
+
+
+def _exact(problem: Problem, state: Array) -> float:
+    return float(problem.cost(state, *problem.data))
 
 
 def _checked(temperatures: ArrayLike) -> Floats:

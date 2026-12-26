@@ -2,6 +2,13 @@
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] - 2026-12-26
+
+- `anneal` cools a team of copies, and the bad ones are replaced by the good ones. They share the steps, so it takes the same time. `team` chooses how many, and with `team=1` it is the annealing of 0.1.0.
+- `Routes` finds the shortest routes of some vehicles with a capacity, and also with a maximum length for each route.
+- Comparisons with the best known routes of 34 published problems.
+- With the same seed the results are not the ones of 0.1.0.
+
 ## [0.1.0] - 2026-12-26
 
 First version of the package.

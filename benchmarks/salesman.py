@@ -40,7 +40,7 @@ def main() -> None:
 
     ak.anneal(plain, steps=1000), ak.anneal(tour, steps=1000)  # compile them
     start = time.perf_counter()
-    slow = ak.anneal(plain, temperatures=cooling, steps=steps, runs=16, seed=0)
+    slow = ak.anneal(plain, temperatures=cooling, steps=steps, team=1, runs=16, seed=0)
     middle = time.perf_counter()
     fast = ak.anneal(tour, steps=steps, runs=16, seed=0)
     end = time.perf_counter()

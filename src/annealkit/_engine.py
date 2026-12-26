@@ -111,6 +111,92 @@ def with_cost(
 
 
 @numba.njit(nogil=True)
+def share(rng: Any, states: Any, now: Any, colder: float) -> None:
+    """Choose the copies of a team again when 1 / T grows by ``colder``.
+
+    A copy with a cost E is there exp(-colder E) times, divided by the mean of all of them. If it
+    is not a whole number, chance decides between the two nearest ones.
+    """
+    team = len(states)
+    lowest = now[:, 0].min()
+    weight = np.exp(-colder * (now[:, 0] - lowest))
+    scale = team / weight.sum()
+    times = np.zeros(team, np.int64)
+    total, before, offset = 0.0, 0, rng.random()
+    for k in range(team):
+        total += weight[k] * scale
+        # The last one takes what is left, because the sum has a rounding.
+        until = min(int(total + offset), team) if k < team - 1 else team
+        times[k] = until - before
+        before = until
+    free = 0
+    for k in range(team):
+        for _ in range(times[k] - 1):
+            while times[free] > 0:
+                free += 1
+            states[free] = states[k]
+            now[free, 0] = now[k, 0]
+            free += 1
+
+
+@numba.njit(nogil=True)
+def team_with_change(
+    rng: Any,
+    states: Any,
+    kept: Any,
+    now: Any,
+    temperatures: Any,
+    steps: Any,
+    parts: Any,
+    out: Any,
+    propose: Any,
+    apply: Any,
+    odds: Any,
+    price: Any,
+    change: Any,
+    data: Any,
+) -> None:
+    """Cool some copies with `with_change`, and choose them again between each two parts."""
+    for part in range(len(parts) - 1):
+        a, b = parts[part], parts[part + 1]
+        if a:
+            share(rng, states, now, 1 / temperatures[a] - 1 / temperatures[a - 1])
+        for c in range(len(states)):
+            with_change(
+                rng, states[c], kept[c], now[c], temperatures[a:b], steps[a:b], out[c, a:b],
+                propose, apply, odds, price, change, data,
+            )  # fmt: skip
+
+
+@numba.njit(nogil=True)
+def team_with_cost(
+    rng: Any,
+    states: Any,
+    kept: Any,
+    now: Any,
+    temperatures: Any,
+    steps: Any,
+    parts: Any,
+    out: Any,
+    propose: Any,
+    apply: Any,
+    odds: Any,
+    price: Any,
+    data: Any,
+) -> None:
+    """Do the same as `team_with_change`, with the whole cost."""
+    for part in range(len(parts) - 1):
+        a, b = parts[part], parts[part + 1]
+        if a:
+            share(rng, states, now, 1 / temperatures[a] - 1 / temperatures[a - 1])
+        for c in range(len(states)):
+            with_cost(
+                rng, states[c], kept[c], now[c], temperatures[a:b], steps[a:b], out[c, a:b],
+                propose, apply, odds, price, data,
+            )  # fmt: skip
+
+
+@numba.njit(nogil=True)
 def climb(rng: Any, state: Any, steps: int, propose: Any, apply: Any, price: Any, data: Any) -> Any:
     """Make random moves, and return the mean of the changes that make the state worse.
 

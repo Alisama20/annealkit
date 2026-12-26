@@ -45,7 +45,7 @@ def test_places_on_a_circle():
 def test_better_than_the_simplest_one():
     places = np.random.default_rng(1).random((400, 2))
     options = {"steps": 2_000_000, "runs": 8, "seed": 0}
-    simple = ak.anneal(ak.Tour(places, neighbours=0), **options).costs / 20
+    simple = ak.anneal(ak.Tour(places, neighbours=0), team=1, **options).costs / 20
     found = ak.anneal(ak.Tour(places), **options).costs / 20
     assert found.mean() < 0.96 * simple.mean()
     assert found.mean() < 0.762  # the shortest one that I know is 0.7414
