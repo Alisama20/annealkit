@@ -215,6 +215,25 @@ Van Laarhoven, Aarts and Lenstra [15] found that the change of two neighbours of
 
 This way back is not proposed equally, and the paths change with each move. So a workshop has a best plan but not an `equilibrium`.
 
+## Pieces of a plate
+
+The state is not where each piece is, because most of the moves would put one piece on another. It is a list of pieces, and a rule that puts them one after another. So all the states are possible, and the annealing looks for a good list.
+
+**With any cut** the rule is to look at the lowest place where something can go, as in Burke, Kendall and Whitwell [19]. This place has a width, and a wall at each side. Of all the pieces that fit there, take the one that leaves the ground most flat: it has the same width as the place, or it ends at the same height as a wall. If some of them are equally good, it is the first one of the list. If nothing fits, the place is waste.
+
+**With a saw** each cut goes from one side to the other, so it divides a rest into two rests. A piece in the corner of a rest needs two cuts, and there are two ways to do them. There are two rules, and the annealing chooses between them:
+
+- Each piece of the list goes to the rest where it leaves the narrowest strip, in any of the plates that are open.
+- One plate after another, and each rest takes the piece that has its width, its height or both.
+
+The best state is not always one that comes from a rule. So the state also has answers of yes or no for each piece: to take the first one of the list and not the best one, to begin with the piece turned, and to cut the rest in the other way. About one in seven moves changes one of them, and the others change two pieces of the list or take one to another place.
+
+**The cost** of a plan with $n$ plates is $n - 1$ and the part of the emptiest one that has pieces. If the cost was only $n$, almost no move would change it. Like this, the annealing takes the pieces away from one plate until it is empty.
+
+The sizes are whole numbers inside, because two pieces have to end at exactly the same height. The wood that the saw takes away goes with each piece, and a plate is one cut larger, because the last piece does not need it.
+
+In a roll with a saw the first cuts go across it. If the best plan begins with a cut along it, this is a limit.
+
 ## Which experiments to do
 
 There are $n$ experiments and $k$ knobs. Each knob takes the values $0, 1, \dots, n - 1$, each one once. This is a Latin hypercube [17]: if in the end only one knob is important, you have tried $n$ values of it. There are $(n!)^{k-1}$ of them, and many are bad: with the same order in all the knobs, they are all in a diagonal.
@@ -315,3 +334,4 @@ The result is $\beta = 0.7127 \pm 0.0005$.
 16. E. Nowicki and C. Smutnicki, *A fast taboo search algorithm for the job shop problem*, Management Science 42, 797 (1996). [doi:10.1287/mnsc.42.6.797](https://doi.org/10.1287/mnsc.42.6.797)
 17. M. D. McKay, R. J. Beckman and W. J. Conover, *A comparison of three methods for selecting values of input variables in the analysis of output from a computer code*, Technometrics 21, 239 (1979). [doi:10.2307/1268522](https://doi.org/10.2307/1268522)
 18. M. D. Morris and T. J. Mitchell, *Exploratory designs for computational experiments*, Journal of Statistical Planning and Inference 43, 381 (1995). [doi:10.1016/0378-3758(94)00035-T](https://doi.org/10.1016/0378-3758(94)00035-T)
+19. E. K. Burke, G. Kendall and G. Whitwell, *A new placement heuristic for the orthogonal stock-cutting problem*, Operations Research 52, 655 (2004). [doi:10.1287/opre.1040.0109](https://doi.org/10.1287/opre.1040.0109)

@@ -8,15 +8,15 @@
 
 **Optimisation in Python: write what you want to minimise, and it finds the best state.**
 
-In which order to do the jobs, who sits at each table, where to put each machine, the shortest trip: there are too many options to try all of them. Nature has the same problem when a hot metal becomes a crystal, and it solves it by cooling slowly. `annealkit` does the same with your problem.
+In which order to do the jobs, who sits at each table, how to cut a plate, the shortest trip: there are too many options to try all of them. Nature has the same problem when a hot metal becomes a crystal, and it solves it by cooling slowly. `annealkit` does the same with your problem.
 
 <img width="860" alt="A tour of 400 places at three temperatures. When it is hot the roads cross everywhere, and when it is cold it is the best tour. Below, the length and the specific heat at each temperature: the simulation and the theory are the same" src="docs/images/salesman.png">
 
 - **Any problem.** You write the cost as a Python function. [Numba](https://numba.pydata.org) compiles it, so it does millions of moves in a second.
 - **Nothing to adjust.** It finds the temperatures of your problem. You only choose how long to wait.
 - **A team, and not only one.** Some copies cool together, and the bad ones leave their place to the good ones. With the same steps it is closer to the best state.
-- **Ready to use** for [tours](#quick-start), [vehicles](#vehicles-that-deliver-something), [workshops](#a-workshop-with-some-machines) and [experiments](#which-experiments-to-do).
-- **Compared with the best known results** in seven kinds of published problems, and in 29 of them it found something better. See the [table](#accuracy).
+- **Ready to use** for [tours](#quick-start), [vehicles](#vehicles-that-deliver-something), [workshops](#a-workshop-with-some-machines), [pieces of a plate](#pieces-of-a-plate) and [experiments](#which-experiments-to-do).
+- **Compared with the best known results** in nine kinds of published problems, and in 29 of them it found something better. See the [table](#accuracy).
 - **A problem is also a piece of matter.** Measure its specific heat and its entropy at any temperature, with errors that are true.
 - **A theory without simulation.** For a tour, `expected_length` gives the mean length at any temperature, and it has no parameters.
 
@@ -91,6 +91,33 @@ ak.anneal(ak.Workshop(bicycles, due=[12, 10, 8], fines=[1, 5, 1]), seed=0).cost 
 ```
 
 <img width="860" alt="Two plans for eight bicycles and five machines. If the first one is what is due first, they are 17 hours late in total. With annealkit, 11 hours" src="docs/images/workshop.png">
+
+## Pieces of a plate
+
+You need the boards of two bookcases, a cupboard and a desk. How many plates of wood do you buy, and where do you cut?
+
+```python
+boards = [  # width, height and how many, in millimetres
+    (300, 1800, 4),
+    (300, 764, 10),
+    (560, 900, 2),
+    (560, 564, 2),
+    (400, 360, 2),
+    (180, 760, 4),
+    (600, 1400, 1),
+]
+wood = ak.Plates(boards, size=(1220, 2440), cut=4, turn=False, saw=True)
+found = ak.anneal(wood, seed=0)
+
+found.cost  # 2.73, two plates and 73 % of another one
+found.state[0]  # Cut(piece=2, plate=0, x=0.0, y=0.0, width=560.0, height=900.0)
+```
+
+<img width="860" alt="The same boards in two ways. In strips, from the tallest board to the lowest one, they need four plates, and the last one is almost empty. With annealkit, three" src="docs/images/furniture.png">
+
+Here `cut` is what the saw turns into dust, and the boards do not `turn` because the wood has a grain. A panel `saw` cuts from one side to the other. With a laser or with scissors leave it out, and a cut can stop anywhere.
+
+If `size` is only a width, it is a roll of cloth, paper or metal, and the cost is the length that you need.
 
 ## Which experiments to do
 
@@ -240,6 +267,10 @@ Each row is a script in [`benchmarks/`](benchmarks), and CI runs all of them. Th
 | 80 workshops of 15 × 15 to 100 × 20 | 0.1 to 3.6 % | 0 to 3.1 %, of 4 | [16, 17] |
 | 10 workshops where some machines can do a task | 1.9 % | the same in 6, of 16 | [17, 18] |
 | 22 workshops with fines | 3.9 % | the same in 18, of 16 | [19] |
+| 21 rolls, with 16 to 197 pieces | 1.4 % | 0.9 %, of 8 | 0.8 % [24] over the length without waste [23] |
+| The same, if the pieces can turn | 1.1 % | 0.7 %, of 8 | 0.6 % [25] over the same length |
+| Plates for 500 orders of 20 to 100 pieces [22, 26, 27] | 0.6 % | 0.5 %, of 8 | 7233 plates in total [28] |
+| The same with a saw | 1.2 % | 0.8 %, of 8 | 7233 plates in total [28] |
 | 184 designs of experiments | | better in 29, the same in 114, and at most 1.2 % worse in 41 | [21] |
 | 30 factories, `nug30` | 0.2 % | the same, of 32 | the best one [8] |
 | Network of 800 points in two parts, `G1` | 0.1 % | the same, of 16 | [9] |
@@ -276,6 +307,7 @@ How much longer than the shortest tour, with the algorithms of the examples of e
 - If you only want a tour, use LKH: it is made for that, and with thousands of places it is better than this package.
 - If you only want routes of vehicles, use [PyVRP](https://github.com/PyVRP/PyVRP), that is also made for that.
 - If your problem has many rules or you need a proof, use CP-SAT, that is in [OR-Tools](https://github.com/google/or-tools). For a workshop with less than 20 jobs, it finds the best plan and it proves it.
+- If you only cut plates, [PackingSolver](https://github.com/fontanf/packingsolver) is made for that. If you want an answer in milliseconds, use [rectpack](https://github.com/secnot/rectpack): for the 500 orders of above it needs 7380 plates, or 7875 with a saw, and `annealkit` 7267 and 7293.
 - If you want experiments in a second, [`scipy.stats.qmc`](https://docs.scipy.org/doc/scipy/reference/stats.qmc.html) has good ones: with 60 or 80 of them they predict as well as the ones of this package.
 - If your cost is a smooth function of a few numbers, use [`scipy.optimize`](https://docs.scipy.org/doc/scipy/reference/optimize.html).
 - `annealkit` is for the rest: a cost that you can write, and nobody has a program for it.
@@ -303,6 +335,13 @@ How much longer than the shortest tour, with the algorithms of the examples of e
 19. K. Bülbül, *A hybrid shifting bottleneck-tabu search heuristic for the job shop total weighted tardiness problem*, Computers & Operations Research 38, 967 (2011). [doi:10.1016/j.cor.2010.09.015](https://doi.org/10.1016/j.cor.2010.09.015)
 20. C. Zhang and others, *Deep reinforcement learning guided improvement heuristic for job shop scheduling*, International Conference on Learning Representations (2024). [arXiv:2211.10936](https://arxiv.org/abs/2211.10936)
 21. P. Bergé, K. Le Guiban, A. Rimmel and J. Tomasik, *On simulated annealing dedicated to maximin Latin hypercube designs* (2016). [arXiv:1608.07225](https://arxiv.org/abs/1608.07225)
+22. M. Iori, V. L. de Lima, S. Martello and M. Monaci, *2DPackLib: a two-dimensional cutting and packing library*, Optimization Letters 16, 471 (2022). [doi:10.1007/s11590-021-01808-y](https://doi.org/10.1007/s11590-021-01808-y)
+23. E. Hopper and B. C. H. Turton, *An empirical investigation of meta-heuristic and heuristic algorithms for a 2D packing problem*, European Journal of Operational Research 128, 34 (2001). [doi:10.1016/S0377-2217(99)00357-4](https://doi.org/10.1016/S0377-2217(99)00357-4)
+24. R. Alvarez-Valdes, F. Parreño and J. M. Tamarit, *Reactive GRASP for the strip-packing problem*, Computers & Operations Research 35, 1065 (2008). [doi:10.1016/j.cor.2006.07.004](https://doi.org/10.1016/j.cor.2006.07.004)
+25. A. Bortfeldt, *A genetic algorithm for the two-dimensional strip packing problem with rectangular pieces*, European Journal of Operational Research 172, 814 (2006). [doi:10.1016/j.ejor.2004.11.016](https://doi.org/10.1016/j.ejor.2004.11.016)
+26. J. O. Berkey and P. Y. Wang, *Two-dimensional finite bin-packing algorithms*, Journal of the Operational Research Society 38, 423 (1987). [doi:10.1057/jors.1987.70](https://doi.org/10.1057/jors.1987.70)
+27. S. Martello and D. Vigo, *Exact solution of the two-dimensional finite bin packing problem*, Management Science 44, 388 (1998). [doi:10.1287/mnsc.44.3.388](https://doi.org/10.1287/mnsc.44.3.388)
+28. J. Gardeyn and T. Wauters, *A goal-driven ruin and recreate heuristic for the 2D variable-sized bin packing problem with guillotine constraints*, European Journal of Operational Research 301, 432 (2022). [doi:10.1016/j.ejor.2021.11.031](https://doi.org/10.1016/j.ejor.2021.11.031), [arXiv:2508.19306](https://arxiv.org/abs/2508.19306)
 
 The annealing is the one of Kirkpatrick, Gelatt and Vecchi [10], and Bonomi and Lutton [11] were the first to join only near places in a tour.
 
