@@ -103,6 +103,10 @@ class Experiments(Problem):
     equal steps. And the experiments are as far as possible from each other, so no two of them say
     almost the same. It is a maximin Latin hypercube.
 
+    The cost has all the pairs, and the near ones count much more. So it can take a design with
+    only one pair at a short distance, in place of another one with many pairs a little farther.
+    If you want the largest distance between the two nearest ones, ask for it with ``apart``.
+
     Parameters
     ----------
     knobs
@@ -123,8 +127,13 @@ class Experiments(Problem):
     >>> found = ak.anneal(ak.Experiments(knobs, runs=8), seed=0)
     >>> found.state.shape
     (8, 3)
-    >>> ak.Experiments(3, runs=8).nearest(ak.anneal(ak.Experiments(3, runs=8), seed=0).state)
-    21
+
+    Is there a design where the square of all the distances is 21 or more?
+
+    >>> design = ak.Experiments(3, runs=8, apart=21)
+    >>> found = ak.anneal(design, seed=0)
+    >>> found.cost, design.nearest(found.state)
+    (0.0, 21)
     """
 
     alone = 20

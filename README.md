@@ -227,21 +227,21 @@ The shortest tour of $N$ random places in a square is $\beta \sqrt{N A}$ long if
 
 ## Accuracy
 
-Each row is a script in [`benchmarks/`](benchmarks), and CI runs all of them. The numbers are how much worse than the best known result it is, in one run and in the best of some runs.
+Each row is a script in [`benchmarks/`](benchmarks), and CI runs all of them. The numbers say how much worse the result is than the best known one, for one run and for the best of some runs.
 
 | | One run, on average | Best run | Best known result |
 |---|---|---|---|
 | Tours of 52 and 100 places | 0 % | the same, of 16 | the shortest one [6] |
 | Tours of 150 and 280 places | 0.3 % and 0.01 % | the same, of 16 | the shortest one [6] |
 | Tour of 442 places | 0.5 % | 0.1 %, of 16 | the shortest one [6] |
-| 27 problems of vehicles with 31 to 79 places | ROUTES_A | the same in 21, of 8 | the shortest ones [14] |
-| 7 problems of vehicles with 50 to 199 places | ROUTES_B | 0 to 2 %, of 8 | [15] |
+| 27 problems of vehicles with 31 to 79 places | 0.3 % | the same in 21, of 16 | the shortest ones [14] |
+| 7 problems of vehicles with 50 to 199 places | 0.8 % | the same in 3, and 0.1 to 2 % in the others, of 16 | [15] |
 | 125 machines with 40 jobs | | the same in 122, of 8 | [7] |
-| 80 workshops of 15 × 15 to 100 × 20 | 0.0 to 3.6 % | 0.0 to 3.1 %, of 4 | [16, 17] |
-| 10 workshops where some machines can do a task | FLEX | FLEXB | [17, 18] |
-| 22 workshops with fines | FINES | FINESB | [19] |
-| 184 designs of experiments | | better in 29, the same in 114 | [21] |
-| 30 factories, `nug30` | 0.2 % | the same, of 16 | the best one [8] |
+| 80 workshops of 15 × 15 to 100 × 20 | 0.1 to 3.6 % | 0 to 3.1 %, of 4 | [16, 17] |
+| 10 workshops where some machines can do a task | 1.9 % | the same in 6, of 16 | [17, 18] |
+| 22 workshops with fines | 3.9 % | the same in 18, of 16 | [19] |
+| 184 designs of experiments | | better in 29, the same in 114, and at most 1.2 % worse in 41 | [21] |
+| 30 factories, `nug30` | 0.2 % | the same, of 32 | the best one [8] |
 | Network of 800 points in two parts, `G1` | 0.1 % | the same, of 16 | [9] |
 
 And what it measures at a temperature:
@@ -251,11 +251,11 @@ And what it measures at a temperature:
 | Mean, heat and entropy of small problems | the same | all the states, one by one |
 | Shortest tour of many places | 0.7127 ± 0.0005 | 0.7124 [4], 0.7120 ± 0.0002 [5] |
 
-The best run depends on luck, so look at the average if you compare two programs. In the 80 workshops, a run of some seconds is closer to the best plan than a neural network that was trained for this [20]:
+The best run depends on luck, so look at the average if you compare two programs. In the 80 workshops, a run of 4 seconds in the small ones and 3 minutes in the largest ones is closer to the best plan than a neural network that was trained for this [20]:
 
 | Jobs × machines | 15 × 15 | 20 × 15 | 20 × 20 | 30 × 15 | 30 × 20 | 50 × 15 | 50 × 20 | 100 × 20 |
 |---|---|---|---|---|---|---|---|---|
-| annealkit, one run | 1.6 % | 2.6 % | 2.4 % | 2.2 % | 3.6 % | 0.4 % | 0.5 % | TA |
+| annealkit, one run | 1.6 % | 2.6 % | 2.4 % | 2.2 % | 3.6 % | 0.4 % | 0.5 % | 0.1 % |
 | Neural network [20] | 6.2 % | 8.3 % | 9.0 % | 9.0 % | 12.6 % | 4.6 % | 6.5 % | 3.0 % |
 | CP-SAT, up to one hour [20] | 0.1 % | 0.2 % | 0.7 % | 2.1 % | 2.8 % | 0.0 % | 2.8 % | 3.9 % |
 

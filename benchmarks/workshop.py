@@ -8,8 +8,8 @@
 
 The best known plans are the ones of https://github.com/ScheduleOpt/benchmarks in December of 2026.
 
-Without options it does some of the problems of Taillard. With ``--all`` it does all of them, that
-takes most of an hour. The files are downloaded the first time and kept in ``benchmarks/data``.
+Without options it does some of the problems. With ``--all`` it does all of them, that takes most of
+an hour. The files are downloaded the first time and kept in ``benchmarks/data``.
 """
 
 import json
@@ -105,24 +105,24 @@ def one_machine(everything: bool) -> None:
         assert np.mean(runs) < NETWORK[k]
 
 
-def some_machines() -> None:
+def some_machines(everything: bool) -> None:
     print("\nBrandimarte: some machines can do each task")
     hits, excess = 0, []
-    for name, best in SOME.items():
+    for name, best in list(SOME.items())[: None if everything else 6]:
         found, seconds = solve(ak.Workshop(flexible(name)), 10_000, 16)
         hits += found.cost == best
         excess.append(100 * (found.costs.mean() / best - 1))
         print(f"{name}  best known {best:4d}   found {found.cost:4.0f}   "
               f"mean of the runs {excess[-1]:+5.1f} %   {seconds:.0f} s", flush=True)  # fmt: skip
         assert 189 / 192 * best <= found.cost <= 1.08 * best
-    print(f"{hits} of the 10 with the best plan, one run takes {np.mean(excess):.1f} % more")
-    assert hits >= 5
+    print(f"{hits} of {len(excess)} with the best plan, one run is {np.mean(excess):.1f} % over it")
+    assert hits >= len(excess) / 2
 
 
-def with_fines() -> None:
+def with_fines(everything: bool) -> None:
     print("\nPinedo and Singer: a fine for each hour after the due day")
     hits, excess = 0, []
-    for name, best in LATE.items():
+    for name, best in list(LATE.items())[: None if everything else 8]:
         jobs = classic(name)[:10]
         due = [int(1.3 * job[:, 1].sum()) for job in jobs]
         shop = ak.Workshop(jobs, due=due, fines=[4] * 2 + [2] * 6 + [1] * 2)
@@ -132,11 +132,10 @@ def with_fines() -> None:
         print(f"{name:5s} best known {best:4d}   found {found.cost:4.0f}   "
               f"mean of the runs {excess[-1]:+5.1f} %   {seconds:.0f} s", flush=True)  # fmt: skip
         assert best <= found.cost <= 1.1 * best
-    print(f"{hits} of the 22 with the best cost, one run costs {np.mean(excess):.1f} % more")
-    assert hits >= 15
+    print(f"{hits} of {len(excess)} with the best cost, one run is {np.mean(excess):.1f} % over it")
+    assert hits >= 2 * len(excess) / 3
 
 
 if __name__ == "__main__":
-    one_machine("--all" in sys.argv)
-    some_machines()
-    with_fines()
+    for part in (one_machine, some_machines, with_fines):
+        part("--all" in sys.argv)

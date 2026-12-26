@@ -72,9 +72,9 @@ def main() -> None:
         cost = found.cost - stop * len(load)
         mean = found.costs.mean() - stop * len(load)
         print(f"CMT{number:<3d} {len(load)} places, best {best:7.2f}   found {cost:7.2f}   "
-              f"{100 * (cost / best - 1):+.2f} %, mean of the runs {100 * (mean / best - 1):+.2f} %, "
-              f"{len(found.state)} routes, "
-              f"{time.perf_counter() - start:.0f} s", flush=True)  # fmt: skip
+              f"{100 * (cost / best - 1):+.2f} %, mean of the runs {100 * (mean / best - 1):+.2f} "
+              f"%, {len(found.state)} routes, {time.perf_counter() - start:.0f} s",
+              flush=True)  # fmt: skip
         assert best - 0.01 <= cost <= 1.04 * best
 
 
