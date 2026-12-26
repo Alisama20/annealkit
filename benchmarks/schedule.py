@@ -61,19 +61,23 @@ def main() -> None:
     print("mean excess, in %, for each power of the heat")
     print(" " * 22 + "".join(f"{p:>15}" for p in powers))
     for name, (group, steps) in problems.items():
-        runs = 256 // len(group)
+        runs = 1024 // len(group)
         rows = []
         for power in powers:
             annealing.POWER = power
-            rows.append([ak.anneal(one, steps=steps, runs=runs, seed=0).costs for one in group])
+            rows.append(
+                [ak.anneal(one, steps=steps, team=1, runs=runs, seed=0).costs for one in group]
+            )
         costs = np.array(rows)  # power, problem, run
         best = costs.min(axis=(0, 2))
         excess = 100 * (costs / best[:, None] - 1) * np.sign(best)[:, None]
-        mean, error = excess.mean(axis=(1, 2)), excess.std(axis=2).mean(axis=1) / 16
+        mean, error = excess.mean(axis=(1, 2)), excess.std(axis=2).mean(axis=1) / 32
         print(
             f"{name:22s}" + "".join(f"{m:8.3f} ±{e:.3f}" for m, e in zip(mean, error, strict=True))
         )
-        assert mean[1] < 1.15 * mean.min()
+        # The other powers are at most a bit better, apart from the errors of the two means.
+        k = int(np.argmin(mean))
+        assert mean[1] < 1.1 * mean[k] + 3 * np.hypot(error[1], error[k])
 
 
 if __name__ == "__main__":
