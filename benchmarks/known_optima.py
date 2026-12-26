@@ -31,7 +31,7 @@ def read(site: str, name: str) -> str:
     path = DATA / name
     if not path.exists():
         DATA.mkdir(exist_ok=True)
-        for wait in (1, 5, 15, 0):
+        for wait in (2, 10, 30, 60, 0):
             try:
                 with urllib.request.urlopen(site + name, timeout=30) as answer:
                     path.write_bytes(answer.read())
