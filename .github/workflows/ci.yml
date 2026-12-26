@@ -64,6 +64,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: astral-sh/setup-uv@v10.4.2
+      - uses: actions/cache@v6.1.0
+        with:
+          path: benchmarks/data
+          key: ${{ matrix.script }}-${{ hashFiles('benchmarks/known_optima.py', 'benchmarks/routes.py') }}
       - run: uv sync --all-extras
       - run: uv run python ${{ matrix.script }}
 
