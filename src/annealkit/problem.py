@@ -174,6 +174,9 @@ class Problem:
     (array([1, 3, 0, 4, 5, 2]), 0.0)
     """
 
+    alone = 5
+    """A team has a copy for each ``alone * size**2`` steps. With fewer steps, one is better."""
+
     def __init__(
         self,
         cost: Function,
@@ -189,7 +192,7 @@ class Problem:
             raise ValueError("the state must be an array with at least two items")
         self.cost = compiled(cost)
         self.moves = moves
-        self.exact = moves if exact is None else exact
+        self.exact: Moves | None = moves if exact is None else exact
         self.change = None if change is None else compiled(change)
         data = (data,) if isinstance(data, np.ndarray) else data
         self.data = tuple(np.array(d, order="C") if np.ndim(d) else d for d in data)

@@ -1,21 +1,26 @@
 """Optimisation by annealing: shake a problem, cool it slowly, and it finds the best state."""
 
 from annealkit.annealing import Equilibrium, Found, Path, anneal, equilibrium, geometric
+from annealkit.experiments import Experiments
 from annealkit.problem import Moves, Problem, choose, flip, insert, reverse, swap
 from annealkit.routes import Routes
 from annealkit.theory import expected_length
 from annealkit.tour import Tour
+from annealkit.workshop import Task, Workshop
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 __all__ = [
     "Equilibrium",
+    "Experiments",
     "Found",
     "Moves",
     "Path",
     "Problem",
     "Routes",
+    "Task",
     "Tour",
+    "Workshop",
     "anneal",
     "choose",
     "equilibrium",
