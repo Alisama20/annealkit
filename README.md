@@ -409,7 +409,7 @@ The shortest tour of $N$ random places in a square is $\beta \sqrt{N A}$ long if
 - **With real numbers** it goes with the good ones, but the best one is HCMA, that makes a model of the cost. With 300 calls for each variable it reaches 20 % more of the targets.
 - **With real and whole numbers** it is the best one of the six, or at most 2 % behind.
 - **With only 100 calls for each variable** it learns a model, and that is the dotted line. With real and whole numbers it reaches at least twice the targets of any of the other ones until 30 calls, and almost twice at 100. With real numbers it is similar to SLSQP with lq-CMA-ES, that also has a model.
-- **With limits** the best one of the others is COBYLA, that begins again many times. With 5 and 10 variables it is up to 6 % ahead, and 14 % with 30 calls. At the end they are equal, and with 20 variables `annealkit` is a little better.
+- **With limits** the best one of the others is COBYLA, that begins again many times. With 5 and 10 variables it is ahead, by 14 % at most with 30 calls and by 6 % at most from 100. At the end they are equal, and with 20 variables `annealkit` is a little better.
 
 And 15 designs of engineering that people use to compare programs [32, 35, 36, 37]: beams, springs, gears, a tank, a clutch. This is how many searches find the best known design, with 20 000 calls, that are about one second:
 
