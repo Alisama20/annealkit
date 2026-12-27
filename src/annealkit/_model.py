@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import warnings
 from typing import Any
 
 import numpy as np
@@ -20,6 +21,14 @@ TURN = 4  # one of each four calls is far
 IDLE = 100
 
 Point = tuple[Floats, Ints]
+
+
+def slide(cost: Any, x: Floats, **options: Any) -> Floats:
+    """Go down with SLSQP in a surface of the model."""
+    with warnings.catch_warnings():
+        # Old versions of SciPy say it if a step goes out of the box by the last decimal.
+        warnings.filterwarnings("ignore", "Values in x were outside bounds", RuntimeWarning)
+        return np.asarray(minimize(cost, x, method="SLSQP", **options).x)
 
 
 class Model:
@@ -276,15 +285,14 @@ class Thinker(Points):
             "fun": lambda u: -(at(u)[0][1:] + margin),
             "jac": lambda u: -at(u)[1][:, 1:].T,
         }
-        end = minimize(
+        end = slide(
             lambda u: at(u)[0][0] / scale,
             begin,
             jac=lambda u: at(u)[1][:, 0] / scale,
-            method="SLSQP",
             bounds=box.T,
             constraints=limits if self.judge.count else [],
             options={"maxiter": 50, "ftol": 1e-12},
-        ).x
+        )
         z[self.real] = np.clip(np.where(np.isfinite(end), end, begin), *box)
         return z
 

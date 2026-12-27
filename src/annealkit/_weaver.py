@@ -5,11 +5,10 @@ from __future__ import annotations
 from typing import Any, NamedTuple
 
 import numpy as np
-from scipy.optimize import minimize
 from scipy.spatial.distance import cdist
 
 from annealkit._judge import Judge
-from annealkit._model import FAR, LOOKS, SMALL, TINY, WINDOW, Guess, Point, Points
+from annealkit._model import FAR, LOOKS, SMALL, TINY, WINDOW, Guess, Point, Points, slide
 from annealkit._space import Floats, Ints
 
 ENDS, STRAY = 0.25, 0.1  # how many calls go to the lowest value of one cost, and far
@@ -103,15 +102,14 @@ class Weaver(Points):
         begin = np.clip(z[self.real], *box)
         far = 0.0 if aim.alone else float(((at(np.append(begin, 0))[0][:g] - want) / unit).max())
         both = not aim.alone or self.judge.count > 0
-        end = minimize(
+        end = slide(
             lambda v: weight * ((at(v)[0][:g] - want) / unit).sum() + (0 if aim.alone else v[-1]),
             np.append(begin, far),
             jac=lambda v: np.append(weight * (at(v)[1][:g].T / unit).sum(axis=1), not aim.alone),
-            method="SLSQP",
             bounds=[*box.T, (None, None)],
             constraints=[{"type": "ineq", "fun": rest, "jac": slopes}] if both else [],
             options={"maxiter": 40, "ftol": 1e-10},
-        ).x[:-1]
+        )[:-1]
         z[self.real] = np.clip(np.where(np.isfinite(end), end, begin), *box)
         return z
 
