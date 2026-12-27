@@ -1,7 +1,9 @@
-"""Optimisation by annealing: shake a problem, cool it slowly, and it finds the best state."""
+"""Optimisation: write what you want to minimise, and it finds the best answer."""
 
+from annealkit._space import Log
 from annealkit.annealing import Equilibrium, Found, Path, anneal, equilibrium, geometric
 from annealkit.experiments import Experiments
+from annealkit.minimising import Best, minimise
 from annealkit.plates import Cut, Plates
 from annealkit.problem import Moves, Problem, choose, flip, insert, reverse, swap
 from annealkit.pulse import Pulse
@@ -11,13 +13,15 @@ from annealkit.tour import Tour
 from annealkit.walking import walk
 from annealkit.workshop import Task, Workshop
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 
 __all__ = [
+    "Best",
     "Cut",
     "Equilibrium",
     "Experiments",
     "Found",
+    "Log",
     "Moves",
     "Path",
     "Plates",
@@ -34,6 +38,7 @@ __all__ = [
     "flip",
     "geometric",
     "insert",
+    "minimise",
     "reverse",
     "swap",
     "walk",

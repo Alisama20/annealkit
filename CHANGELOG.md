@@ -2,6 +2,16 @@
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.6.0] - 2026-12-27
+
+- `minimise` finds the best numbers, whole numbers and options for any Python function. It needs no first guess, no step and no derivatives (#20).
+- `Log` is for a number that can change by many decades.
+- The cost can return limits next to it, as numbers that must be zero or less, and the answer respects them exactly (#21).
+- The cost does not need Numba, so it can be a simulator. `calls` says how many times it can be used, and `workers` how many at the same time (#22).
+- Comparisons with programs of the archive of COCO in 102 functions, and with SciPy, pycma, pymoo and Optuna in 15 designs of engineering.
+- An example with a bridge for bicycles, and a new part of the notebook with two fire stations and a lake.
+- The README begins with the kinds of problems and which function to use for each one.
+
 ## [0.5.0] - 2026-12-27
 
 - `walk` is another way to search, without a temperature: it goes to the best neighbour and never sees the same state twice. It is for problems where the best state is alone (#17).

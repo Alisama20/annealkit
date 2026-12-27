@@ -6,19 +6,29 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Alisama20/annealkit/blob/main/examples/annealkit.ipynb)
 
-**Optimisation in Python: write what you want to minimise, and it finds the best state.**
+**Optimisation in Python: write what you want to minimise, and it finds the best answer.**
 
-In which order to do the jobs, who sits at each table, how to cut a plate, the shortest trip: there are too many options to try all of them. Nature has the same problem when a hot metal becomes a crystal, and it solves it by cooling slowly. `annealkit` does the same with your problem.
+The lightest bridge that does not break, the order of the jobs in a workshop, how to cut a plate, the shortest trip. They are the same question: there are too many options to try all of them, and only a computer has the patience. Write the cost as a function, say what it can change, and `annealkit` does the rest.
 
-<img width="860" alt="A tour of 400 places at three temperatures. When it is hot the roads cross everywhere, and when it is cold it is the best tour. Below, the length and the specific heat at each temperature: the simulation and the theory are the same" src="docs/images/salesman.png">
+<img width="860" alt="Three bridges for bicycles. With one tube for each family of bars it weighs 940 kg, with a tube for each bar 793 kg, and if the program also chooses the shape 759 kg" src="docs/images/bridge.png">
 
-- **Any problem.** You write the cost as a Python function. [Numba](https://numba.pydata.org) compiles it, so it does millions of moves in a second.
-- **Nothing to adjust.** It finds the temperatures of your problem. You only choose how long to wait.
-- **A team, and not only one.** Some copies cool together, and the bad ones leave their place to the good ones. With the same steps it is closer to the best state.
-- **Ready to use** for [tours](#quick-start), [vehicles](#vehicles-that-deliver-something), [workshops](#a-workshop-with-some-machines), [pieces of a plate](#pieces-of-a-plate), [experiments](#which-experiments-to-do) and [pulses of radar](#a-pulse-of-radar).
-- **Compared with the best known results** in ten kinds of published problems, and in 29 of them it found something better. See the [table](#accuracy).
+A bridge of 24 metres with tubes of a catalogue. The program chooses the tube of each bar and the shape, and the steel cannot break or buckle. The script is [`examples/bridge.py`](examples/bridge.py).
+
+| What you look for | Use |
+|---|---|
+| Numbers, whole numbers and options, with limits, for any function or simulator | [`ak.minimise`](#numbers-options-and-limits) |
+| The best order, or who goes where, for any cost | [`ak.Problem`](#your-own-problem) |
+| The shortest tour, or the routes of some vehicles | [`ak.Tour`](#the-shortest-tour), [`ak.Routes`](#vehicles-that-deliver-something) |
+| The plan of a workshop | [`ak.Workshop`](#a-workshop-with-some-machines) |
+| How to cut pieces from plates or rolls | [`ak.Plates`](#pieces-of-a-plate) |
+| Which experiments to do | [`ak.Experiments`](#which-experiments-to-do) |
+| A pulse of radar or sonar | [`ak.Pulse`](#a-pulse-of-radar) |
+
+- **Nothing to adjust.** No first guess, no step, no temperature. You only choose how long to wait.
+- **Compared with the best results that are published**: 102 test functions, 15 designs of engineering and ten kinds of problems with lists and orders. See the [table](#accuracy).
+- **The limits are exact.** A design that breaks a little is not an answer.
+- **It helps you to trust the answer.** You see where each search ended, and it says if it tried all the options.
 - **A problem is also a piece of matter.** Measure its specific heat and its entropy at any temperature, with errors that are true.
-- **A theory without simulation.** For a tour, `expected_length` gives the mean length at any temperature, and it has no parameters.
 
 ## Installation
 
@@ -26,7 +36,58 @@ In which order to do the jobs, who sits at each table, how to cut a plate, the s
 pip install annealkit
 ```
 
-## Quick start
+## Numbers, options and limits
+
+A tank for gas. Its plates are sold each 1/16 of an inch, and the radius and the length can be any number. Which is the cheapest one that is strong enough and has the volume that we need?
+
+```python
+import annealkit as ak
+from math import pi
+
+
+def tank(shell, head, radius, length):
+    price = 0.6224 * shell * radius * length + 1.7781 * head * radius**2
+    price += 3.1661 * shell**2 * length + 19.84 * shell**2 * radius
+    volume = pi * radius**2 * length + 4 / 3 * pi * radius**3
+    return price, [0.0193 * radius - shell, 0.00954 * radius - head, 1_296_000 - volume]
+
+
+plates = [k / 16 for k in range(1, 100)]
+best = ak.minimise(
+    tank, {"shell": plates, "head": plates, "radius": (10, 200), "length": (10, 200)}, seed=0
+)
+best.cost  # 6059.71
+best.values  # {'shell': 0.8125, 'head': 0.4375, 'radius': 42.098, 'length': 176.637}
+best.limits  # the three are zero or less
+```
+
+It takes one second, and it is the best tank that can exist [32].
+
+**The variables** have a name, and the cost takes them by name. With a list of variables, and not a dictionary, the cost takes an array.
+
+| Write | It is |
+|---|---|
+| `(low, high)` | a real number |
+| `ak.Log(low, high)` | a real number that can change by many decades, as a current or a concentration |
+| `range(low, high)` | a whole number |
+| `[1, 2.5, 4, 8]` | a size of a catalogue. The numbers go up, so it knows which ones are similar |
+| `["steel", "copper"]` | one of some options |
+
+**The limits** go next to the cost, as numbers that must be zero or less. If a pipe has to be under 80 °C, return `temperature - 80`. Where there is no cost, return `np.inf`.
+
+**A simulator.** Nothing is compiled, so the cost can read files, use other packages or start a program. If each call is slow, do some of them at the same time, and say how many there can be:
+
+```python
+best = ak.minimise(simulate, variables, calls=2000, workers=8)
+```
+
+These are threads. If the slow part is Python itself, give `workers=pool.map`, where `pool` is a `ProcessPoolExecutor`.
+
+**Is it the best one?** Do it again with another `seed`. If the cost is the same, probably yes: with this tank, five seeds of five give 6059.71. If there are fewer options than calls, it tries all of them and `best.sure` is true.
+
+It is a team of four methods that share the calls: a cloud of points that learns the shape of the valley, a crowd, descents with derivatives, and changes of one piece. See [how it works](docs/method.md#numbers-options-and-limits).
+
+## The shortest tour
 
 The shortest way to visit 100 places and go back home:
 
@@ -45,6 +106,8 @@ found.costs  # the length of each one of the 8 runs
 The first time it takes some seconds, because it compiles the functions. Then this takes half a second.
 
 If you have a table with times or prices, and not points, use `ak.Tour(distances=table)`.
+
+This one is an annealing. Nature has the same problem when a hot metal becomes a crystal, and it solves it by cooling slowly. `ak.anneal` does the same with an order or a list. [Numba](https://numba.pydata.org) compiles the cost, so it does millions of moves in a second, and some copies cool together, where the bad ones leave their place to the good ones.
 
 ## Vehicles that deliver something
 
@@ -274,7 +337,9 @@ And for tours there is a theory [1, 2], so the simulation is not necessary:
 ak.expected_length(tour, [0.5, 0.05, 0.02])  # [167.6   38.3   19.3 ]
 ```
 
-It is the black line of the figure. Each place decides which two roads it uses from what the other ones need. It has no parameters, and it is right at any temperature except the last 5 % when it is very cold.
+<img width="860" alt="A tour of 400 places at three temperatures. When it is hot the roads cross everywhere, and when it is cold it is the best tour. Below, the length and the specific heat at each temperature: the simulation and the theory are the same" src="docs/images/salesman.png">
+
+It is the black line. Each place decides which two roads it uses from what the other ones need. It has no parameters, and it is right at any temperature except the last 5 % when it is very cold.
 
 The heat says where the problem decides. In a tour the maximum is where the temperature is as large as the distance between neighbours. Above it any road is good. Below it, the tour is almost decided.
 
@@ -345,7 +410,9 @@ How much longer than the shortest tour, with the algorithms of the examples of e
 - If your problem has many rules or you need a proof, use CP-SAT, that is in [OR-Tools](https://github.com/google/or-tools). For a workshop with less than 20 jobs, it finds the best plan and it proves it.
 - If you only cut plates, [PackingSolver](https://github.com/fontanf/packingsolver) is made for that. If you want an answer in milliseconds, use [rectpack](https://github.com/secnot/rectpack): for the 500 orders of above it needs 7380 plates, or 7875 with a saw, and `annealkit` 7267 and 7293.
 - If you want experiments in a second, [`scipy.stats.qmc`](https://docs.scipy.org/doc/scipy/reference/stats.qmc.html) has good ones: with 60 or 80 of them they predict as well as the ones of this package.
-- If your cost is a smooth function of a few numbers, use [`scipy.optimize`](https://docs.scipy.org/doc/scipy/reference/optimize.html).
+- If your cost is smooth and has only one valley, [`scipy.optimize.minimize`](https://docs.scipy.org/doc/scipy/reference/optimize.html) finds the bottom with the fewest calls. `ak.minimise` begins with it.
+- If each call takes hours and you can only do a hundred, a package that makes a model of the cost, as [Optuna](https://github.com/optuna/optuna) or [Ax](https://github.com/facebook/Ax), uses them better.
+- If all your formulas are linear or convex, a solver as [HiGHS](https://github.com/ERGO-Code/HiGHS) gives the best answer with a proof, also with thousands of variables.
 - `annealkit` is for the rest: a cost that you can write, and nobody has a program for it.
 
 ## References
@@ -381,8 +448,16 @@ How much longer than the shortest tour, with the algorithms of the examples of e
 29. T. Packebusch and S. Mertens, *Low autocorrelation binary sequences*, Journal of Physics A 49, 165001 (2016). [doi:10.1088/1751-8113/49/16/165001](https://doi.org/10.1088/1751-8113/49/16/165001), [arXiv:1512.02475](https://arxiv.org/abs/1512.02475)
 30. B. Bošković, F. Brglez and J. Brest, *Low-autocorrelation binary sequences: on improved merit factors and runtime predictions to achieve them*, Applied Soft Computing 56, 262 (2017). [doi:10.1016/j.asoc.2017.02.024](https://doi.org/10.1016/j.asoc.2017.02.024), [arXiv:1406.5301](https://arxiv.org/abs/1406.5301)
 31. J. Bernasconi, *Low autocorrelation binary sequences: statistical mechanics and configuration space analysis*, Journal de Physique 48, 559 (1987). [doi:10.1051/jphys:01987004804055900](https://doi.org/10.1051/jphys:01987004804055900)
+32. X.-S. Yang, C. Huyck, M. Karamanoglu and N. Khan, *True global optimality of the pressure vessel design problem: a benchmark for bio-inspired optimisation algorithms*, International Journal of Bio-Inspired Computation 5, 329 (2013). [arXiv:1403.7793](https://arxiv.org/abs/1403.7793)
+33. N. Hansen, A. Auger, R. Ros, O. Mersmann, T. Tušar and D. Brockhoff, *COCO: a platform for comparing continuous optimizers in a black-box setting*, Optimization Methods and Software 36, 114 (2021). [doi:10.1080/10556788.2020.1808977](https://doi.org/10.1080/10556788.2020.1808977)
+34. T. Tušar, D. Brockhoff and N. Hansen, *Mixed-integer benchmark problems for single- and bi-objective optimization*, Genetic and Evolutionary Computation Conference, 718 (2019). [doi:10.1145/3321707.3321868](https://doi.org/10.1145/3321707.3321868)
+35. A. H. Gandomi, X.-S. Yang and A. H. Alavi, *Cuckoo search algorithm: a metaheuristic approach to solve structural optimization problems*, Engineering with Computers 29, 17 (2013). [doi:10.1007/s00366-011-0241-y](https://doi.org/10.1007/s00366-011-0241-y)
+36. A. Kumar and others, *A test-suite of non-convex constrained optimization problems from the real-world and some baseline results*, Swarm and Evolutionary Computation 56, 100693 (2020). [doi:10.1016/j.swevo.2020.100693](https://doi.org/10.1016/j.swevo.2020.100693)
+37. M. Sonmez, *Discrete optimum design of truss structures using artificial bee colony algorithm*, Structural and Multidisciplinary Optimization 43, 85 (2011). [doi:10.1007/s00158-010-0551-5](https://doi.org/10.1007/s00158-010-0551-5)
+38. N. Hansen, *The CMA evolution strategy: a tutorial* (2016). [arXiv:1604.00772](https://arxiv.org/abs/1604.00772)
+39. R. Tanabe and A. S. Fukunaga, *Improving the search performance of SHADE using linear population size reduction*, IEEE Congress on Evolutionary Computation, 1658 (2014). [doi:10.1109/CEC.2014.6900380](https://doi.org/10.1109/CEC.2014.6900380)
 
-The annealing is the one of Kirkpatrick, Gelatt and Vecchi [10], and Bonomi and Lutton [11] were the first to join only near places in a tour. The walk that never goes back is the one of Bošković, Brglez and Brest [30].
+The annealing is the one of Kirkpatrick, Gelatt and Vecchi [10], and Bonomi and Lutton [11] were the first to join only near places in a tour. The walk that never goes back is the one of Bošković, Brglez and Brest [30]. In `minimise` the cloud is the one of Hansen [38] and the crowd the one of Tanabe and Fukunaga [39], and [`docs/method.md`](docs/method.md#numbers-options-and-limits) has the rest.
 
 ## Contributing
 

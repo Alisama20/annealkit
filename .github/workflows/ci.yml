@@ -50,6 +50,7 @@ jobs:
       fail-fast: false
       matrix:
         script:
+          - benchmarks/engineering.py
           - benchmarks/experiments.py
           - benchmarks/known_optima.py
           - benchmarks/limit.py
@@ -62,6 +63,7 @@ jobs:
           - benchmarks/walk_or_anneal.py
           - benchmarks/workshop.py
           - examples/bicycles.py
+          - examples/bridge.py
           - examples/dinner.py
           - examples/furniture.py
           - examples/jobs.py
@@ -79,6 +81,13 @@ jobs:
           key: ${{ matrix.script }}-${{ hashFiles('benchmarks/known_optima.py', 'benchmarks/plates.py', 'benchmarks/routes.py', 'benchmarks/workshop.py') }}
       - run: uv sync --all-extras
       - run: uv run python ${{ matrix.script }}
+
+  coco:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv run --python 3.13 --all-extras --group coco python benchmarks/coco.py
 
   other-libraries:
     runs-on: ubuntu-latest
