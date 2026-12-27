@@ -229,9 +229,9 @@ def test_threads():
         time.sleep(0.002)
         return bowl(x)
 
-    one = ak.minimise(slow, [(-1, 1)] * 4, calls=150, seed=0)
+    one = ak.minimise(slow, [(-1, 1)] * 4, calls=150, seed=0, model=False)
     assert len(names) == 1
-    many = ak.minimise(slow, [(-1, 1)] * 4, calls=150, seed=0, workers=4)
+    many = ak.minimise(slow, [(-1, 1)] * 4, calls=150, seed=0, model=False, workers=4)
     assert len(names) > 2
     np.testing.assert_array_equal(one.values, many.values)
 

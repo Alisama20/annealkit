@@ -15,6 +15,8 @@
 - [A walk without a temperature](#a-walk-without-a-temperature)
 - [A pulse of radar](#a-pulse-of-radar)
 - [Numbers, options and limits](#numbers-options-and-limits)
+- [A model for slow costs](#a-model-for-slow-costs)
+- [Several costs](#several-costs)
 - [The errors](#the-errors)
 - [The theory](#the-theory)
 - [The shortest tour of many places](#the-shortest-tour-of-many-places)
@@ -330,6 +332,52 @@ In the answer all the limits are zero or less, and not only almost. If the progr
 
 **When to believe it.** Nobody can prove that there is nothing better without looking at all the points. If there are fewer possible values than calls, `minimise` does it, and says `sure`. If not, repeat it with another seed: the same cost two or three times is a good sign. `costs` has where each search ended. With real numbers, many equal ones are also a good sign. With pieces of a catalogue they are different, because many searches begin with a change in the best design.
 
+## A model for slow costs
+
+If there are 100 calls or fewer for each variable, it is worth thinking before each one. `minimise` keeps all the points $`x_i`$ that it knows, and makes a surface that goes through all of them [29, 30]:
+
+```math
+s(x) = \sum_i w_i\, |x - x_i|^3 + p(x).
+```
+
+It is what a thin elastic plate does if you hold it at some points: the smoothest surface that touches them all. The polynomial $p$ is a plane when there are few points, with the smallest parabola that is necessary, and a complete parabola when there are enough. The cost and each limit have their own surface, and all of them need only one matrix, so with 100 points it takes some thousandths of a second.
+
+**The scale.** Some costs go from 1 to $10^{12}$, and there a smooth surface makes no sense, but the one of its logarithm does. To know which one is better, take one point out, ask the surface about it, and do it with all of them. This needs no new surface: the error of the point $i$ is $w_i / (A^{-1})_{ii}$, where $A$ is the matrix. It uses the scale that puts the points in the better order.
+
+**Where to look.** The first calls move each variable a little, one at a time, and try the options. Then three of each four calls go to the lowest point of the surface inside a window around the best design, where the surfaces of the limits are below zero. If the call is better than all the others, the window grows by 1.6, and after two bad ones it is a half. The other call is for the rest of the box: the lowest point of the surface that is far from everything known. When the window is almost zero, that valley is finished, and it begins again in another place.
+
+**The limits.** The best design is usually on a limit, and there an error of the surface that is very small puts it outside. So each limit has a margin. It grows to what the last call went over, and it is a half after each call that was inside.
+
+With whole numbers and options it tries 600 changes of the best design in the surface, that are free, and calls the cost only for the best one. With `workers` it chooses some points before it has any answer: it believes what the surface says of the first one and chooses the next one. So the points depend on `workers`, and not only on the seed.
+
+The model is only for the beginning: 20 calls for each variable, 60 if there are whole numbers or options, and never more than 500. Then there is a descent from the best design, and the four methods of above. If you give a `start` for a problem with limits and only real numbers, and there are more than 20 calls for each variable, it goes down from your design without a model, because that is faster.
+
+## Several costs
+
+With one cost, two designs always have an order. With two costs that is not true: a bridge can be lighter and the other one stiffer. A point $a$ beats a point $b$ if all its costs are lower or equal and one of them is lower. The *front* has the points that nobody beats, and `pareto` looks for it. It keeps all the ones that it finds, and there can be thousands.
+
+**A new point is good if nobody beats it.** That is the only judge, so it does not need to know if a kilo is worth more than a millimetre. The units do not matter.
+
+**With few calls** there are surfaces for all the costs. Each call chooses an empty place of the front between two points $a$ and $b$ (with $k$ costs, between $k$), and takes the lowest value of each cost in them, $`z_j = \min(a_j, b_j)`$. No design is so good in everything. The call goes to the design with the smallest
+
+```math
+\max_j \frac{s_j(x) - z_j}{|a_j - b_j|},
+```
+
+that is in the middle of the empty place and in front of the line between $a$ and $b$. One of each four calls looks for the lowest value of only one cost, to make the front longer. Here each point has its own window.
+
+**With many calls** the points of the front have children, more often where the front is empty. With three costs or more that is not enough, because almost no point beats another one and everything looks good. Then, three of each four times, the program gives an importance by chance to each cost, and the child is for the best point with it. There are three ways of making children:
+
+- **A normal step**, where each point learns the size and the shape of its own steps, as in the method of Igel, Hansen and Roth [31]. If the child is good, the step grows, and its direction is more probable for the next time. If not, it gets smaller.
+- **The difference of two other points** of the front. If the front is a line in the space of the variables, these steps go along it.
+- **To take some variables of another point**, or to change only one. With pieces of a catalogue this is the best one.
+
+At the beginning nobody knows which way is better, so it counts how much each one moves the front, and gives more calls to the good ones. No way has less than a tenth.
+
+**The ends.** The front cannot say if there is another valley far away with something better. So three of each ten calls are for clouds, the ones of [above](#numbers-options-and-limits), that look for the lowest value of one cost, or of a sum of all of them with weights by chance. The good points that they find go to the front.
+
+A front has no single number that says how good it is. The usual one is the *hypervolume*: the part of the space of the costs that the front beats, up to a corner that is worse than everything. [`benchmarks/fronts.py`](../benchmarks/fronts.py) uses it.
+
 ## The errors
 
 The states of a walk are similar to the ones before, so the error is not the deviation divided by $\sqrt{n}$. `equilibrium` divides the walk in 30 parts and compares their means. The error of the heat comes from leaving out one part each time. In 60 repeated measures of a small tour, the difference with the exact value is one error, as it should be.
@@ -414,3 +462,6 @@ The result is $\beta = 0.7127 \pm 0.0005$.
 26. R. Hamano, S. Saito, M. Nomura and S. Shirakawa, *CMA-ES with margin*, Genetic and Evolutionary Computation Conference, 639 (2022). [doi:10.1145/3512290.3528827](https://doi.org/10.1145/3512290.3528827), [arXiv:2205.13482](https://arxiv.org/abs/2205.13482)
 27. A. Atamna, A. Auger and N. Hansen, *Linearly convergent evolution strategies via augmented Lagrangian constraint handling*, Foundations of Genetic Algorithms, 149 (2017). [doi:10.1145/3040718.3040732](https://doi.org/10.1145/3040718.3040732)
 28. T. Takahama and S. Sakai, *Constrained optimization by the ε constrained differential evolution with an archive and gradient-based mutation*, IEEE Congress on Evolutionary Computation, 1 (2010). [doi:10.1109/CEC.2010.5586484](https://doi.org/10.1109/CEC.2010.5586484)
+29. H.-M. Gutmann, *A radial basis function method for global optimization*, Journal of Global Optimization 19, 201 (2001). [doi:10.1023/A:1011255519438](https://doi.org/10.1023/A:1011255519438)
+30. R. G. Regis, *Constrained optimization by radial basis function interpolation for high-dimensional expensive black-box problems with infeasible initial points*, Engineering Optimization 46, 218 (2014). [doi:10.1080/0305215X.2013.765000](https://doi.org/10.1080/0305215X.2013.765000)
+31. C. Igel, N. Hansen and S. Roth, *Covariance matrix adaptation for multi-objective optimization*, Evolutionary Computation 15, 1 (2007). [doi:10.1162/evco.2007.15.1.1](https://doi.org/10.1162/evco.2007.15.1.1)

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import math
 from collections.abc import Callable, Iterable
 from functools import partial
 from typing import Any
@@ -23,19 +22,19 @@ def call(cost: Callable[..., Any], values: Any) -> Any:
     return cost(**values) if isinstance(values, dict) else cost(values)
 
 
-def read(answer: Any) -> tuple[float, Floats | None]:
-    """Return the cost and the limits. None means that it did not say them."""
-    limits = None
-    if isinstance(answer, tuple):
-        answer, limits = answer
-        limits = np.atleast_1d(np.asarray(limits, dtype=float)).ravel()
-        limits = np.where(np.isnan(limits), np.inf, limits)
-    cost = float(answer)
-    return (np.inf if math.isnan(cost) else cost), limits
+def flat(numbers: Any) -> Floats:
+    """Return some numbers as an array. If one is not a number, it is the worst one."""
+    x = np.atleast_1d(np.asarray(numbers, dtype=float)).ravel()
+    return np.where(np.isnan(x), np.inf, x)
 
 
 class Judge:
-    """Calls the cost, counts the calls and keeps the best point."""
+    """Calls the cost, counts the calls and keeps the best point.
+
+    A row has what the cost returns: the cost, and then the limits.
+    """
+
+    goals = 1
 
     def __init__(
         self, cost: Callable[..., Any], space: Space, calls: int, goal: float, run: Map
@@ -51,25 +50,44 @@ class Judge:
         self.limits = np.zeros(0)
         self.seen: dict[bytes, Floats] = {}  # only if there are no real variables
 
+    def read(self, answer: Any) -> tuple[Floats, Floats | None]:
+        """Return the cost and the limits. None means that it did not say them."""
+        if isinstance(answer, tuple):
+            return flat(float(answer[0])), flat(answer[1])
+        return flat(float(answer)), None
+
     def rows(self, answers: list[Any]) -> list[Floats]:
         """Put what the cost returns as arrays: the cost and then the limits."""
-        pairs = [read(answer) for answer in answers]
+        pairs = [self.read(answer) for answer in answers]
         for cost, limits in pairs:
-            if not self.known and (limits is not None or cost < np.inf):
+            if not self.known and (limits is not None or np.isfinite(cost).all()):
                 self.known, self.count = True, 0 if limits is None else len(limits)
                 self.size = np.ones(self.count)
         rows = []
         for cost, limits in pairs:
             if (0 if limits is None else len(limits)) != self.count:
-                if cost < np.inf:
+                if np.isfinite(cost).all():
                     raise ValueError("the cost must always return the same number of limits")
                 limits = np.full(self.count, np.inf)
-            rows.append(np.array([cost, *(() if limits is None else limits)]))
-        return rows
+            rows.append(cost if limits is None else np.concatenate([cost, limits]))
+        return [self.full(row) for row in rows]
+
+    def full(self, row: Floats) -> Floats:
+        """Return a row with all its numbers, also if it is from before knowing how many."""
+        size = max(self.goals, 1) + self.count
+        return row if len(row) == size else np.full(size, np.inf)
 
     def bad(self, rows: Floats) -> Floats:
         """How much each point goes over the limits."""
-        return np.asarray(np.maximum(rows[:, 1:] / self.size, 0).sum(axis=1))
+        return np.asarray(np.maximum(rows[:, self.goals :] / self.size, 0).sum(axis=1))
+
+    def keep(self, z: Floats, options: Ints, row: Floats) -> None:
+        """Keep the point if it is the best one."""
+        low = float(self.bad(row[None])[0]), float(row[0])
+        if low < self.best and low[1] < np.inf:
+            self.best = low
+            self.where = z.copy(), options.copy()
+            self.limits = row[1:]
 
     def __call__(self, z: Floats, options: Ints) -> Floats:
         """Return the cost and the limits of some points, one in each row."""
@@ -90,14 +108,12 @@ class Judge:
         for i, row in zip(most, rows, strict=True):
             if self.space.finite:
                 self.seen[names[i]] = row
-            low = float(self.bad(row[None])[0]), float(row[0])
-            if low < self.best and low[1] < np.inf:
-                self.best = low
-                self.where = z[i].copy(), options[i].copy()
-                self.limits = row[1:]
+            self.keep(z[i], options[i], row)
         if len(most) < len(new) or (self.best[0] == 0 and self.best[1] <= self.goal):
             raise Enough
-        return np.array([self.seen[name] for name in names] if self.space.finite else rows)
+        if self.space.finite:
+            rows = [self.full(self.seen[name]) for name in names]
+        return np.array(rows)
 
     def name(self, z: Floats, options: Ints) -> bytes:
         """Return the same name for the points with the same values."""

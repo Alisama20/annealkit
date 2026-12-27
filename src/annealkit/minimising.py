@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -14,6 +15,7 @@ from annealkit._search import search
 from annealkit._space import Floats, Ints, Space
 
 CALLS = 5000
+TOGETHER = os.cpu_count() or 1  # the calls at the same time with the map of the user
 
 
 @dataclass(frozen=True, eq=False)
@@ -58,6 +60,7 @@ def minimise(
     calls: int | None = None,
     goal: float = -np.inf,
     workers: int | Map = 1,
+    model: bool | None = None,
     seed: int | None = None,
 ) -> Best:
     """Look for the values of some variables with the lowest cost.
@@ -83,12 +86,17 @@ def minimise(
     start
         Some values that you know, to begin from them.
     calls
-        How many times it can call the cost. The default is 5000 for each variable.
+        How many times it can call the cost. The default is 5000 for each variable. If the cost is
+        slow, say how many you can wait for: 10 or 20 for each variable are already useful.
     goal
         It stops if the cost is this or less.
     workers
         How many calls at the same time, in threads. For a cost that is slow because of Python
         itself, give the ``map`` of a pool of processes.
+    model
+        If it learns a model of the cost, to choose better each call. It needs some hundredths of
+        a second for each one, so by itself it only does it with 100 calls or fewer for each
+        variable, and 20 variables or fewer.
     seed
         To repeat the same result.
 
@@ -120,7 +128,17 @@ def minimise(
         if sure:
             judge(*space.all())
         else:
-            for bad, low in search(judge, np.random.default_rng(seed), first(space, start)):
+            rng = np.random.default_rng(seed)
+            together = workers if isinstance(workers, int) else TOGETHER
+            ends = search(
+                judge,
+                rng,
+                first(space, start),
+                known=start is not None,
+                model=model,
+                together=together,
+            )
+            for bad, low in ends:
                 costs.append(np.inf if bad > 0 else low)
     except Enough:
         sure = False

@@ -12,6 +12,7 @@ from annealkit._cloud import Cloud
 from annealkit._crowd import Crowd
 from annealkit._descent import FUNNEL, descend
 from annealkit._judge import Judge
+from annealkit._model import Thinker, think
 from annealkit._prices import Prices
 from annealkit._space import Floats, Ints
 
@@ -20,6 +21,8 @@ Turns = Generator[None, None, Low]
 
 TINY = 1e-12
 STUCK = 20
+FEW, MANY = 100, 20  # it uses the model with fewer calls for each variable, and fewer variables
+ENOUGH = 500  # the time of each call of the model grows with the number of points
 
 
 def fold(z: Floats) -> Floats:
@@ -160,10 +163,9 @@ def gather(judge: Judge, rng: Any, size: int, most: int) -> Turns:
     return judge.lowest(rows)
 
 
-def begin(judge: Judge, rng: Any, start: tuple[Floats, Ints]) -> None:
-    """Look at the first point, and go down from it."""
+def begin(judge: Judge, rng: Any, start: tuple[Floats, Ints], row: Floats | None) -> None:
+    """Go down from the first point."""
     n = len(judge.space.steps)
-    row: Floats | None = judge(start[0][None], start[1][None])[0]
     while not judge.known:  # the first points have no cost, so it does not know the limits
         judge(*anywhere(judge, rng, 10))
         if not judge.fresh:
@@ -185,9 +187,32 @@ def begin(judge: Judge, rng: Any, start: tuple[Floats, Ints]) -> None:
         descend(judge, *start, 100 * n, row=row)
 
 
-def search(judge: Judge, rng: Any, start: tuple[Floats, Ints]) -> Iterator[Low]:
-    """Share the calls between four methods, and return how each search ends.
+def ponder(judge: Judge, rng: Any, start: tuple[Floats, Ints], row: Floats, together: int) -> None:
+    """Use the model of the cost, and then go down from the best point."""
+    space = judge.space
+    everything = len(space.steps) + len(space.lists)
+    # The descents are better at the end of the way, but only the model sees the steps.
+    turns = 20 if len(space.real) == everything else 60
+    think(Thinker(judge, rng), start, row, min(turns * everything, ENOUGH), together)
+    if len(space.real) and judge.where is not None:
+        descend(judge, *judge.where, 100 * len(space.steps))
 
+
+def search(
+    judge: Judge,
+    rng: Any,
+    start: tuple[Floats, Ints],
+    *,
+    known: bool = False,
+    model: bool | None = None,
+    together: int = 1,
+) -> Iterator[Low]:
+    """Share the calls between the methods, and return how each search ends.
+
+    With few calls it begins with a model of the cost. But if the first point is `known` to be good
+    and there are limits, the descents are better from the beginning.
+
+    Then there are four methods.
     The first one is a cloud that is two times bigger in each search, and the second one is a small
     cloud, as in the method BIPOP of N. Hansen. The third one is a crowd and the last one goes down
     with derivatives. The next turn is for the method with fewer calls.
@@ -196,7 +221,13 @@ def search(judge: Judge, rng: Any, start: tuple[Floats, Ints]) -> Iterator[Low]:
     n = len(space.steps)
     everything = n + len(space.lists)
     mixed = len(space.real) < everything
-    begin(judge, rng, start)
+    few = judge.left <= FEW * everything and everything <= MANY
+    row = judge(start[0][None], start[1][None])[0]
+    easy = known and judge.count > 0 and not mixed and judge.left > 20 * everything
+    if model or (model is None and few and not easy):
+        ponder(judge, rng, start, row, together)
+    else:
+        begin(judge, rng, start, row)
     base = 4 + int(3 * math.log(everything))
     # The descents only help if there are limits, or steps that they do not see.
     share = np.array([n > 0, n > 0, 1, 3 * (len(space.real) > 0 and (mixed or judge.count > 0))])

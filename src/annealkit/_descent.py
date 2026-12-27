@@ -38,6 +38,7 @@ class Slope:
         self.width = width
         self.wait = np.inf
         self.low = np.inf, np.inf
+        self.over = np.inf  # how much it goes over the limits while it comes closer
         self.x = self.at
         self.rows = {} if self.here is None else {self.x.tobytes(): self.here}
         self.slopes: dict[bytes, Floats] = {}
@@ -59,6 +60,10 @@ class Slope:
         if low < self.low:
             self.low = low
             self.at, self.here = np.clip(x[order[0]], 0, 1), rows[order[0]]
+            self.over = np.inf
+            self.wait = self.judge.calls + PATIENCE * (len(self.real) + 1) + 10
+        elif len(x) == 1 and low[0] < self.over / 2:
+            self.over = low[0]
             self.wait = self.judge.calls + PATIENCE * (len(self.real) + 1) + 10
         return rows
 

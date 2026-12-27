@@ -2,6 +2,16 @@
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.7.0] - 2026-12-27
+
+- `minimise` learns a model of the cost and of each limit if there are few calls, 100 or fewer for each variable. It is for slow simulators. `model` turns it on or off (#24).
+- `pareto` finds the best compromises between two costs or more, with the same variables and limits as `minimise`. The answer is a `Front`, and it can choose some of its points (#25).
+- Comparisons with few calls: the functions of COCO, and Optuna in 15 designs of engineering (#24).
+- Comparisons with several costs: six programs of the archive of COCO in 55 functions, and pymoo and Optuna in 16 designs of engineering (#25).
+- An example with a bar of a marimba that is in tune after 100 simulations, another one with 1277 bridges, and a new part of the notebook.
+- A descent does not stop while it comes closer to the limits.
+- With `workers` and the model, the answer also depends on the number of workers. With `model=False` it does not, as before.
+
 ## [0.6.0] - 2026-12-27
 
 - `minimise` finds the best numbers, whole numbers and options for any Python function. It needs no first guess, no step and no derivatives (#20).

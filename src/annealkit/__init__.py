@@ -3,6 +3,7 @@
 from annealkit._space import Log
 from annealkit.annealing import Equilibrium, Found, Path, anneal, equilibrium, geometric
 from annealkit.experiments import Experiments
+from annealkit.fronts import Front, pareto
 from annealkit.minimising import Best, minimise
 from annealkit.plates import Cut, Plates
 from annealkit.problem import Moves, Problem, choose, flip, insert, reverse, swap
@@ -13,7 +14,7 @@ from annealkit.tour import Tour
 from annealkit.walking import walk
 from annealkit.workshop import Task, Workshop
 
-__version__ = "0.6.0"
+__version__ = "0.7.0"
 
 __all__ = [
     "Best",
@@ -21,6 +22,7 @@ __all__ = [
     "Equilibrium",
     "Experiments",
     "Found",
+    "Front",
     "Log",
     "Moves",
     "Path",
@@ -39,6 +41,7 @@ __all__ = [
     "geometric",
     "insert",
     "minimise",
+    "pareto",
     "reverse",
     "swap",
     "walk",

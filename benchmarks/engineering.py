@@ -1,24 +1,31 @@
 """Fifteen designs of engineering, with the best costs that are known.
 
-They have limits, and in some of them the pieces come from a catalogue. This runs other packages,
-and also Optuna with only 100 calls, that is what it is made for:
-``uv run --group others python benchmarks/engineering.py others``.
+They have limits, and in some of them the pieces come from a catalogue. First each search has 20 000
+calls, and then only 50 or 100, as if each call was a slow simulation. With few calls the other
+program is Optuna, that is made for that: its results are in ``few.json``.
+
+``uv run --group others python benchmarks/engineering.py others`` runs the other packages with many
+calls, and ``few`` runs Optuna again. It needs PyTorch and more than one hour.
 """
 
 import contextlib
+import json
 import sys
 import time
 import warnings
 from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor
 from math import pi, sqrt
+from pathlib import Path
 from typing import Any
 
 import numpy as np
 
 import annealkit as ak
 
-CALLS, RUNS, FEW = 20_000, 20, 100
+CALLS, RUNS = 20_000, 20
+FEW, FEW_RUNS = (50, 100), 9
+PUBLISHED = Path(__file__).parent / "few.json"
 
 
 def tank(shell: float, head: float, radius: float, length: float) -> Any:
@@ -260,6 +267,7 @@ class Counter:
         self.box = [k if isinstance(k, tuple) else (0, len(k) - 1) for k in self.kinds]
         self.whole = [not isinstance(k, tuple) for k in self.kinds]
         self.last: tuple[bytes, Any] = b"", None
+        self.path: list[float] = []  # the best cost after each call
 
     def __call__(self, x: Any) -> tuple[float, np.ndarray]:
         x = np.asarray(x, float)
@@ -286,6 +294,7 @@ class Counter:
         limits = np.asarray(limits, float)
         if np.isfinite(cost) and (limits <= 0).all():
             self.best = min(self.best, float(cost))
+        self.path.append(self.best)
         if not np.isfinite(cost):
             cost, limits = 1e30, np.full(self.many, 1e9)
         self.last = x.tobytes(), (float(cost), limits)
@@ -302,24 +311,35 @@ def with_scipy(f: Counter, seed: int) -> None:
     )  # fmt: skip
 
 
-def with_optuna(f: Counter, seed: int) -> None:
-    import optuna
+def with_optuna(kind: str) -> Callable[[Counter, int], None]:
+    """Return a search with one of the models of Optuna."""
 
-    optuna.logging.set_verbosity(optuna.logging.ERROR)
+    def search(f: Counter, seed: int) -> None:
+        import optuna
 
-    def cost(trial: Any) -> float:
-        x = [
-            trial.suggest_int(str(i), *box) if whole else trial.suggest_float(str(i), *box)
-            for i, (box, whole) in enumerate(zip(f.box, f.whole, strict=True))
-        ]
-        value, limits = f(x)
-        trial.set_user_attr("limits", limits.tolist())
-        return value
+        optuna.logging.set_verbosity(optuna.logging.ERROR)
 
-    sampler = optuna.samplers.TPESampler(
-        seed=seed, multivariate=True, constraints_func=lambda trial: trial.user_attrs["limits"]
-    )
-    optuna.create_study(sampler=sampler).optimize(cost, n_trials=f.calls)
+        def cost(trial: Any) -> float:
+            x = [
+                trial.suggest_int(str(i), *box) if whole else trial.suggest_float(str(i), *box)
+                for i, (box, whole) in enumerate(zip(f.box, f.whole, strict=True))
+            ]
+            value, limits = f(x)
+            trial.set_user_attr("limits", limits.tolist())
+            return value
+
+        def limits(trial: Any) -> Any:
+            return trial.user_attrs["limits"]
+
+        if kind == "TPE":
+            sampler: Any = optuna.samplers.TPESampler(
+                seed=seed, multivariate=True, constraints_func=limits
+            )
+        else:
+            sampler = optuna.samplers.GPSampler(seed=seed, constraints_func=limits)
+        optuna.create_study(sampler=sampler).optimize(cost, n_trials=f.calls)
+
+    return search
 
 
 def with_pymoo(f: Counter, seed: int) -> None:
@@ -374,7 +394,8 @@ def with_pycma(f: Counter, seed: int) -> None:
         size *= 2
 
 
-OTHERS = {"SciPy": with_scipy, "Optuna": with_optuna, "pymoo": with_pymoo, "pycma": with_pycma}
+OTHERS = {"SciPy": with_scipy, "pymoo": with_pymoo, "pycma": with_pycma}
+OPTUNA = {"Optuna, TPE": with_optuna("TPE"), "Optuna, Gaussian process": with_optuna("GP")}
 
 
 def run(job: tuple[str, str, int, int]) -> tuple[float, float]:
@@ -419,22 +440,68 @@ def many_calls(package: str) -> None:
         assert np.mean(found) > 0.9
 
 
-def few_calls() -> None:
-    """Print the median cost with very few calls."""
-    ours, optuna = (np.median(search(p, FEW)[:, :, 0], axis=1) for p in ("annealkit", "Optuna"))
-    print(f"median cost with {FEW} calls   annealkit      Optuna")
-    for name, a, b in zip(DESIGNS, ours, optuna, strict=True):
-        print(f"  {name:21s} {a:15.6g} {b:11.6g}")
-    print(f"annealkit is better in {(ours < optuna).sum()} and Optuna in {(optuna < ours).sum()}")
+def short(job: tuple[str, str, int]) -> list[float]:
+    """Return the best cost of one search after 50 and 100 calls."""
+    package, name, seed = job
+    counter = Counter(name, FEW[-1])
+    with contextlib.suppress(Stop), warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        if package in OPTUNA:
+            OPTUNA[package](counter, seed)
+        else:
+            cost, variables, _, _ = DESIGNS[name]
+            path = counter.path
+
+            def watched(*x: Any, **names: Any) -> Any:
+                answer = cost(*x, **names)
+                value, limits = answer if isinstance(answer, tuple) else (answer, [0])
+                good = value if (np.asarray(limits) <= 0).all() else np.inf
+                path.append(min(path[-1], good) if path else good)
+                return answer
+
+            ak.minimise(watched, variables, calls=FEW[-1], seed=seed)
+    path = counter.path + counter.path[-1:] * FEW[-1]
+    return [path[calls - 1] for calls in FEW]
+
+
+def few_calls(package: str) -> dict[str, list[float]]:
+    """Return the median cost of each design with very few calls."""
+    jobs = [(package, name, seed) for name in DESIGNS for seed in range(FEW_RUNS)]
+    with ProcessPoolExecutor() as pool:
+        costs = np.array(list(pool.map(short, jobs))).reshape(len(DESIGNS), FEW_RUNS, len(FEW))
+    medians = np.median(costs, axis=1)
+    return {name: [float(f"{x:.8g}") for x in line]
+            for name, line in zip(DESIGNS, medians, strict=True)}  # fmt: skip
+
+
+def compare() -> None:
+    """Print the results with few calls next to the ones of Optuna."""
+    ours, published = few_calls("annealkit"), json.loads(PUBLISHED.read_text(encoding="utf8"))
+    for k, calls in enumerate(FEW):
+        print(f"median cost of {FEW_RUNS} searches with {calls} calls")
+        print(
+            f"  {'':21s} {'best known':>12s} {'annealkit':>12s}", *[f"{x:>25s}" for x in published]
+        )
+        for name in DESIGNS:
+            print(f"  {name:21s} {DESIGNS[name][2]:12.6g} {ours[name][k]:12.6g}",
+                  *[f"{lines[name][k]:25.6g}" for lines in published.values()])  # fmt: skip
+        for package, lines in published.items():
+            a, b = np.array([(ours[name][k], lines[name][k]) for name in DESIGNS]).T
+            win, lose = (a < b * (1 - 1e-5)).sum(), (b < a * (1 - 1e-5)).sum()
+            print(f"  annealkit is better in {win} and {package} in {lose}")
+            assert win > 2 * lose
+        print(flush=True)
 
 
 def main() -> None:
+    if "few" in sys.argv:
+        results = {package: few_calls(package) for package in OPTUNA}
+        PUBLISHED.write_text(json.dumps(results, indent=1) + "\n", encoding="utf8")
+    compare()
     many_calls("annealkit")
     if "others" in sys.argv:
         for package in OTHERS:
-            if package != "Optuna":
-                many_calls(package)
-        few_calls()
+            many_calls(package)
 
 
 if __name__ == "__main__":
