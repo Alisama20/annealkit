@@ -54,16 +54,19 @@ jobs:
           - benchmarks/known_optima.py
           - benchmarks/limit.py
           - benchmarks/plates.py
+          - benchmarks/pulses.py
           - benchmarks/routes.py
           - benchmarks/salesman.py
           - benchmarks/schedule.py
           - benchmarks/team.py
+          - benchmarks/walk_or_anneal.py
           - benchmarks/workshop.py
           - examples/bicycles.py
           - examples/dinner.py
           - examples/furniture.py
           - examples/jobs.py
           - examples/oven.py
+          - examples/radar.py
           - examples/vans.py
     env:
       MPLBACKEND: agg

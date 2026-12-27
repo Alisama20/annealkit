@@ -260,6 +260,30 @@ C = \sum_{a \lt b} \max(0,\, D - d_{ab}^2).
 
 If the cost is zero, there is a design with the distance $D$. Then ask for $D + 1$. The square of what is missing works worse.
 
+## A walk without a temperature
+
+`walk` is another way to search, that Bošković, Brglez and Brest [20] used for the pulses. Each step looks at all the moves and does the best one, although it goes up. It keeps the names of the states where it was, and never goes to one of them again. So it goes down into a hole, sees the bottom, and it has to go out by the lowest way that is new. After 8 steps for each item it shakes the state with random moves and begins again.
+
+The name of a state is a number of 64 bits: the sum of its items, each one multiplied by an odd number that depends on its place. Two different states have the same name once in $10^{19}$, and then the walk only loses one step.
+
+It is good if the best state is alone. The runs that find it say how alone it is: the probability to find it is the same at any moment, as in the decay of an atom. If a part $p$ of the runs finds it in $S$ moves, one run needs $-S / \ln(1 - p)$ on average. That is how `benchmarks/pulses.py` measures it.
+
+## A pulse of radar
+
+The echo at a distance $k$ of the signs $s_1 \dots s_N$ and the cost are
+
+```math
+C_k = \sum_{i=1}^{N-k} s_i s_{i+k}, \qquad E = \sum_{k=1}^{K} C_k^2,
+```
+
+where $K$ is `near`, or $N - 1$ if all of them count. If one sign changes, each echo changes by $-2 s_i (s_{i+k} + s_{i-k})$. The state has the signs and also the echoes, so one move is a loop of $K$ steps and not of $N K$. With zeros at both sides of the signs the loop has no conditions, and the processor does eight steps at once.
+
+$C_k$ is a sum of $N - k$ numbers that are 1 or -1, so it is odd if $N - k$ is odd. Then it cannot be zero, and $E$ is at least the number of echoes that are odd. In the example of the README there are six of them and the cost is 6, so there is nothing better.
+
+With a mirror, $s_{m+l} = (-1)^l s_{m-l}$ around the middle $m$, and all the echoes with an odd $k$ are zero. There are only $(N + 1) / 2$ free signs, and one move changes two of them. Not all the best pulses have it, but many of the good ones do [21].
+
+The time grows as a power of $N$ in the exponent, and it is not smooth: 43 signs need more moves than 50. There are only 4 best pulses of 43 signs, that are the same one from the end to the beginning or with the other sign, and of 50 signs there are 24.
+
 ## The errors
 
 The states of a walk are similar to the ones before, so the error is not the deviation divided by $\sqrt{n}$. `equilibrium` divides the walk in 30 parts and compares their means. The error of the heat comes from leaving out one part each time. In 60 repeated measures of a small tour, the difference with the exact value is one error, as it should be.
@@ -335,3 +359,5 @@ The result is $\beta = 0.7127 \pm 0.0005$.
 17. M. D. McKay, R. J. Beckman and W. J. Conover, *A comparison of three methods for selecting values of input variables in the analysis of output from a computer code*, Technometrics 21, 239 (1979). [doi:10.2307/1268522](https://doi.org/10.2307/1268522)
 18. M. D. Morris and T. J. Mitchell, *Exploratory designs for computational experiments*, Journal of Statistical Planning and Inference 43, 381 (1995). [doi:10.1016/0378-3758(94)00035-T](https://doi.org/10.1016/0378-3758(94)00035-T)
 19. E. K. Burke, G. Kendall and G. Whitwell, *A new placement heuristic for the orthogonal stock-cutting problem*, Operations Research 52, 655 (2004). [doi:10.1287/opre.1040.0109](https://doi.org/10.1287/opre.1040.0109)
+20. B. Bošković, F. Brglez and J. Brest, *Low-autocorrelation binary sequences: on improved merit factors and runtime predictions to achieve them*, Applied Soft Computing 56, 262 (2017). [doi:10.1016/j.asoc.2017.02.024](https://doi.org/10.1016/j.asoc.2017.02.024)
+21. T. Packebusch and S. Mertens, *Low autocorrelation binary sequences*, Journal of Physics A 49, 165001 (2016). [doi:10.1088/1751-8113/49/16/165001](https://doi.org/10.1088/1751-8113/49/16/165001)

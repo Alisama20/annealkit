@@ -15,8 +15,8 @@ In which order to do the jobs, who sits at each table, how to cut a plate, the s
 - **Any problem.** You write the cost as a Python function. [Numba](https://numba.pydata.org) compiles it, so it does millions of moves in a second.
 - **Nothing to adjust.** It finds the temperatures of your problem. You only choose how long to wait.
 - **A team, and not only one.** Some copies cool together, and the bad ones leave their place to the good ones. With the same steps it is closer to the best state.
-- **Ready to use** for [tours](#quick-start), [vehicles](#vehicles-that-deliver-something), [workshops](#a-workshop-with-some-machines), [pieces of a plate](#pieces-of-a-plate) and [experiments](#which-experiments-to-do).
-- **Compared with the best known results** in nine kinds of published problems, and in 29 of them it found something better. See the [table](#accuracy).
+- **Ready to use** for [tours](#quick-start), [vehicles](#vehicles-that-deliver-something), [workshops](#a-workshop-with-some-machines), [pieces of a plate](#pieces-of-a-plate), [experiments](#which-experiments-to-do) and [pulses of radar](#a-pulse-of-radar).
+- **Compared with the best known results** in ten kinds of published problems, and in 29 of them it found something better. See the [table](#accuracy).
 - **A problem is also a piece of matter.** Measure its specific heat and its entropy at any temperature, with errors that are true.
 - **A theory without simulation.** For a tour, `expected_length` gives the mean length at any temperature, and it has no parameters.
 
@@ -134,6 +134,28 @@ found.state[:3]  # [[160, 45], [165, 20], [170, 60]]
 
 It is also what you want for the first points of a slow simulation. With 20 of them, the error of the prediction between the points goes down from 32 % to 18 % in a function that is common in the tests, if you compare it with points at random. In a table that other people published [21], 29 of the 184 designs are now better: they are in [`benchmarks/designs.json`](benchmarks/designs.json).
 
+## A pulse of radar
+
+A radar sends a row of +1 and -1, and looks for it in what comes back. If the row is similar to itself some places later, a truck has false echoes around it, and they hide a bicycle. Which row has the smallest echoes?
+
+```python
+pulse = ak.Pulse(101, near=12)  # 101 signs, and only the first 12 echoes are important
+found = ak.walk(pulse, runs=8, seed=0)
+
+found.state  # the signs
+found.cost  # 6.0, the sum of the squares of these echoes
+```
+
+<img width="860" alt="What a radar sees with three pulses of 101 signs. With random signs the bicycle is under the false echoes of the truck. With low echoes everywhere it is as high as them. With almost no echoes up to 18 metres, the bicycle is alone" src="docs/images/radar.png">
+
+The echo of a truck is 101, and here the near ones are 0 or 1. The other ones are larger, so a post that is far is easier to see with the second pulse. The same rows are in sonar, in ultrasound of the body and in radios that look for each other.
+
+Without `near` all the echoes count, and this is an open problem: nobody knows the best row for more than 66 signs [29]. It is also a famous model of a glass, although nothing in it is random [31].
+
+<img width="560" alt="How many moves the search needs for the best pulse. From 20 to 50 signs it goes from a hundred thousand to some hundred millions, and to look at all the pulses it would be a thousand billions. The pulses with a mirror are easier, and the search needs the same moves as the best method published" src="docs/images/pulses.png">
+
+`ak.walk` finds the best one of all the lengths from 3 to 50 signs. It needs about 1.4 times more moves for each sign, so for more than 35 signs give it more `steps`. With `mirror=True` it only looks at the rows where one half gives the other one. There it finds the best one of 101 signs, with the same number of moves as the best method that I know [30].
+
 ## Your own problem
 
 A machine has 50 jobs. Each one takes some hours, has a day to be ready, and a fine for each hour of delay. In which order? Write the price of an order:
@@ -199,6 +221,18 @@ links = np.array([[0, 1], [1, 2], [2, 3], [3, 4], [4, 0], [0, 2]])
 network = ak.Problem(cut, np.zeros(5, int), ak.flip, change=cut_change, data=(links,))
 ak.anneal(network, seed=0).cost  # -5.0: only one of the six links is inside a part
 ```
+
+**Two ways to search.** `ak.walk` has no temperature. It looks at all the moves, does the best one, and never sees the same state twice. This is how many runs find the best state if both look at the same number of moves:
+
+| | `ak.anneal` | `ak.walk` |
+|---|---|---|
+| 30 factories | 50 % | 9 % |
+| Network of 800 points in two parts | 56 % | 0 % |
+| Machines with 40 jobs | 43 % | 37 % |
+| Pulse of 40 signs | 8 % | 47 % |
+| Pulse of 59 signs, with a mirror | 11 % | 91 % |
+
+In most problems the good states are near other good states, and the heat finds the way. A pulse is as a golf course: the hole is in a flat place and nothing says where. So begin with `anneal`, and try `walk` if each run ends with a different cost.
 
 ## Is it the best one?
 
@@ -271,6 +305,8 @@ Each row is a script in [`benchmarks/`](benchmarks), and CI runs all of them. Th
 | The same, if the pieces can turn | 1.1 % | 0.7 %, of 8 | 0.6 % [25] over the same length |
 | Plates for 500 orders of 20 to 100 pieces [22, 26, 27] | 0.6 % | 0.5 %, of 8 | 7233 plates in total [28] |
 | The same with a saw | 1.2 % | 0.8 %, of 8 | 7233 plates in total [28] |
+| 48 pulses of 3 to 50 signs | | the same, of 32 | the best ones [29] |
+| 9 pulses with a mirror, of 61 to 101 signs | | the same, of 32 | the best ones [29] |
 | 184 designs of experiments | | better in 29, the same in 114, and at most 1.2 % worse in 41 | [21] |
 | 30 factories, `nug30` | 0.2 % | the same, of 32 | the best one [8] |
 | Network of 800 points in two parts, `G1` | 0.1 % | the same, of 16 | [9] |
@@ -342,8 +378,11 @@ How much longer than the shortest tour, with the algorithms of the examples of e
 26. J. O. Berkey and P. Y. Wang, *Two-dimensional finite bin-packing algorithms*, Journal of the Operational Research Society 38, 423 (1987). [doi:10.1057/jors.1987.70](https://doi.org/10.1057/jors.1987.70)
 27. S. Martello and D. Vigo, *Exact solution of the two-dimensional finite bin packing problem*, Management Science 44, 388 (1998). [doi:10.1287/mnsc.44.3.388](https://doi.org/10.1287/mnsc.44.3.388)
 28. J. Gardeyn and T. Wauters, *A goal-driven ruin and recreate heuristic for the 2D variable-sized bin packing problem with guillotine constraints*, European Journal of Operational Research 301, 432 (2022). [doi:10.1016/j.ejor.2021.11.031](https://doi.org/10.1016/j.ejor.2021.11.031), [arXiv:2508.19306](https://arxiv.org/abs/2508.19306)
+29. T. Packebusch and S. Mertens, *Low autocorrelation binary sequences*, Journal of Physics A 49, 165001 (2016). [doi:10.1088/1751-8113/49/16/165001](https://doi.org/10.1088/1751-8113/49/16/165001), [arXiv:1512.02475](https://arxiv.org/abs/1512.02475)
+30. B. Bošković, F. Brglez and J. Brest, *Low-autocorrelation binary sequences: on improved merit factors and runtime predictions to achieve them*, Applied Soft Computing 56, 262 (2017). [doi:10.1016/j.asoc.2017.02.024](https://doi.org/10.1016/j.asoc.2017.02.024), [arXiv:1406.5301](https://arxiv.org/abs/1406.5301)
+31. J. Bernasconi, *Low autocorrelation binary sequences: statistical mechanics and configuration space analysis*, Journal de Physique 48, 559 (1987). [doi:10.1051/jphys:01987004804055900](https://doi.org/10.1051/jphys:01987004804055900)
 
-The annealing is the one of Kirkpatrick, Gelatt and Vecchi [10], and Bonomi and Lutton [11] were the first to join only near places in a tour.
+The annealing is the one of Kirkpatrick, Gelatt and Vecchi [10], and Bonomi and Lutton [11] were the first to join only near places in a tour. The walk that never goes back is the one of Bošković, Brglez and Brest [30].
 
 ## Contributing
 

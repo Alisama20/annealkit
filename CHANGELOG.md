@@ -2,6 +2,15 @@
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.5.0] - 2026-12-27
+
+- `walk` is another way to search, without a temperature: it goes to the best neighbour and never sees the same state twice. It is for problems where the best state is alone (#17).
+- `Pulse` finds the pulses of radar and sonar with the smallest false echoes, all of them or only the near ones (#18).
+- Comparisons with the best pulses that are known, from 3 to 50 signs and up to 101 with a mirror, and of `walk` with `anneal` in five problems.
+- An example with a radar that looks for a bicycle behind a truck, and a new part of the notebook.
+- `Moves` can have the list of all the moves, with `count` and `pick`.
+- With more than one run, the first one does not make the other ones wait.
+
 ## [0.4.0] - 2026-12-26
 
 - `Plates` cuts pieces from plates or from a roll with little waste. The pieces can turn or not, and it counts what the tool takes away (#14).
