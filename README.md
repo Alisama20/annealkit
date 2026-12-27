@@ -25,7 +25,7 @@ A bridge of 24 metres with tubes of a catalogue. The program chooses the tube of
 | A pulse of radar or sonar | [`ak.Pulse`](#a-pulse-of-radar) |
 
 - **Nothing to adjust.** No first guess, no step, no temperature. You only choose how long to wait.
-- **Compared with the best results that are published**: 102 test functions, 15 designs of engineering and ten kinds of problems with lists and orders. See the [table](#accuracy).
+- **Compared with published results**: 102 test functions, 15 designs of engineering and ten kinds of problems with lists and orders. See the [table](#accuracy).
 - **The limits are exact.** A design that breaks a little is not an answer.
 - **It helps you to trust the answer.** You see where each search ended, and it says if it tried all the options.
 - **A problem is also a piece of matter.** Measure its specific heat and its entropy at any temperature, with errors that are true.
@@ -61,7 +61,7 @@ best.values  # {'shell': 0.8125, 'head': 0.4375, 'radius': 42.098, 'length': 176
 best.limits  # the three are zero or less
 ```
 
-It takes one second, and it is the best tank that can exist [32].
+It takes one second, and nobody can make a cheaper one [32].
 
 **The variables** have a name, and the cost takes them by name. With a list of variables, and not a dictionary, the cost takes an array.
 
@@ -353,6 +353,27 @@ The shortest tour of $N$ random places in a square is $\beta \sqrt{N A}$ long if
 
 ## Accuracy
 
+### Numbers
+
+[COCO](https://coco-platform.org) [33, 34] has functions that are difficult for different reasons, and an archive with the results of many programs. For each function there are 51 targets, from far away to 0.00000001 over the best cost. The figure says how many of them each program reaches, with 10 variables:
+
+<img width="860" alt="Targets that each program reaches, from 10 to 10 000 calls for each variable. With real numbers annealkit is between the other ones that are good, and HCMA is the best one. With real and whole numbers annealkit is the best one almost always. With limits COBYLA is a little better" src="docs/images/coco.png">
+
+- **With real numbers** it goes with the good ones, but the best one is HCMA, that makes a model of the cost. With 300 calls for each variable it reaches 20 % more of the targets.
+- **With real and whole numbers** it is the best one of the six, or at most 2 % behind.
+- **With limits** COBYLA, that begins again many times, is better with 5 and 10 variables. With 20 they are similar, and at the end `annealkit` is a little better.
+
+And 15 designs of engineering that people use to compare programs [32, 35, 36, 37]: beams, springs, gears, a tank, a clutch. This is how many searches find the best known design, with 20 000 calls, that are about one second:
+
+| | annealkit | [pycma](https://github.com/CMA-ES/pycma) | [SciPy](https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.differential_evolution.html) | [pymoo](https://github.com/anyoptimization/pymoo) |
+|---|---|---|---|---|
+| 8 designs with real numbers | **100 %** | 94 % | 88 % | 17 % |
+| 7 designs with whole numbers or a catalogue | **89 %** | 73 % | 64 % | 55 % |
+
+The other packages have the options that they recommend for this, and somebody who adjusts them for each design can do it better. The scripts are [`benchmarks/coco.py`](benchmarks/coco.py) and [`benchmarks/engineering.py`](benchmarks/engineering.py).
+
+### Lists and orders
+
 Each row is a script in [`benchmarks/`](benchmarks), and CI runs all of them. The numbers say how much worse the result is than the best known one, for one run and for the best of some runs.
 
 | | One run, on average | Best run | Best known result |
@@ -395,7 +416,7 @@ The simplest annealing turns around a piece between any two places. With 400 pla
 
 ## Other libraries
 
-How much longer than the shortest tour, with the algorithms of the examples of each package. If somebody adjusts their options for each problem, they can do it better. The script is [`benchmarks/other_libraries.py`](benchmarks/other_libraries.py).
+For numbers, the table is [above](#numbers). For tours, this is how much longer than the shortest tour, with the algorithms of the examples of each package. If somebody adjusts their options for each problem, they can do it better. The script is [`benchmarks/other_libraries.py`](benchmarks/other_libraries.py).
 
 | | `berlin52` | `kroA100` | `a280` |
 |---|---|---|---|
@@ -411,7 +432,7 @@ How much longer than the shortest tour, with the algorithms of the examples of e
 - If you only cut plates, [PackingSolver](https://github.com/fontanf/packingsolver) is made for that. If you want an answer in milliseconds, use [rectpack](https://github.com/secnot/rectpack): for the 500 orders of above it needs 7380 plates, or 7875 with a saw, and `annealkit` 7267 and 7293.
 - If you want experiments in a second, [`scipy.stats.qmc`](https://docs.scipy.org/doc/scipy/reference/stats.qmc.html) has good ones: with 60 or 80 of them they predict as well as the ones of this package.
 - If your cost is smooth and has only one valley, [`scipy.optimize.minimize`](https://docs.scipy.org/doc/scipy/reference/optimize.html) finds the bottom with the fewest calls. `ak.minimise` begins with it.
-- If each call takes hours and you can only do a hundred, a package that makes a model of the cost, as [Optuna](https://github.com/optuna/optuna) or [Ax](https://github.com/facebook/Ax), uses them better.
+- If each call takes hours and you can only do a hundred, use [Optuna](https://github.com/optuna/optuna). In the 15 designs of above with 100 calls, it is better in 10 and `ak.minimise` in 5.
 - If all your formulas are linear or convex, a solver as [HiGHS](https://github.com/ERGO-Code/HiGHS) gives the best answer with a proof, also with thousands of variables.
 - `annealkit` is for the rest: a cost that you can write, and nobody has a program for it.
 

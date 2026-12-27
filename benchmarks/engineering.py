@@ -1,12 +1,14 @@
 """Fifteen designs of engineering, with the best costs that are known.
 
-They have limits, and in some of them the pieces come from a catalogue. This runs other packages:
+They have limits, and in some of them the pieces come from a catalogue. This runs other packages,
+and also Optuna with only 100 calls, that is what it is made for:
 ``uv run --group others python benchmarks/engineering.py others``.
 """
 
 import contextlib
 import sys
 import time
+import warnings
 from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor
 from math import pi, sqrt
@@ -16,7 +18,7 @@ import numpy as np
 
 import annealkit as ak
 
-CALLS, RUNS = 20_000, 20
+CALLS, RUNS, FEW = 20_000, 20, 100
 
 
 def tank(shell: float, head: float, radius: float, length: float) -> Any:
@@ -250,11 +252,11 @@ class Stop(Exception):
 class Counter:
     """The cost for the other packages, where each list is a whole number."""
 
-    def __init__(self, name: str) -> None:
+    def __init__(self, name: str, calls: int) -> None:
         self.cost, variables, _, self.many = DESIGNS[name]
         self.names = list(variables) if isinstance(variables, dict) else None
         self.kinds = list(variables.values()) if self.names else list(variables)
-        self.best, self.left, self.again = np.inf, CALLS, 0
+        self.best, self.calls, self.left, self.again = np.inf, calls, calls, 0
         self.box = [k if isinstance(k, tuple) else (0, len(k) - 1) for k in self.kinds]
         self.whole = [not isinstance(k, tuple) for k in self.kinds]
         self.last: tuple[bytes, Any] = b"", None
@@ -263,7 +265,7 @@ class Counter:
         x = np.asarray(x, float)
         if x.tobytes() == self.last[0]:  # some packages ask for the cost and then for the limits
             self.again += 1
-            if self.again > 10 * CALLS:  # all its points are already the same one
+            if self.again > 10 * self.calls:  # all its points are already the same one
                 raise Stop
             return self.last[1]
         if self.left == 0:
@@ -314,10 +316,10 @@ def with_optuna(f: Counter, seed: int) -> None:
         trial.set_user_attr("limits", limits.tolist())
         return value
 
-    sampler = optuna.samplers.NSGAIISampler(
-        seed=seed, constraints_func=lambda trial: trial.user_attrs["limits"]
+    sampler = optuna.samplers.TPESampler(
+        seed=seed, multivariate=True, constraints_func=lambda trial: trial.user_attrs["limits"]
     )
-    optuna.create_study(sampler=sampler).optimize(cost, n_trials=CALLS)
+    optuna.create_study(sampler=sampler).optimize(cost, n_trials=f.calls)
 
 
 def with_pymoo(f: Counter, seed: int) -> None:
@@ -337,7 +339,7 @@ def with_pymoo(f: Counter, seed: int) -> None:
         def _evaluate(self, x: Any, out: Any, *_: Any, **__: Any) -> None:
             out["F"], out["G"] = f([x[str(i)] for i in range(len(f.box))])
 
-    minimize(Design(), MixedVariableGA(pop_size=50), ("n_eval", CALLS), seed=seed)
+    minimize(Design(), MixedVariableGA(pop_size=50), ("n_eval", f.calls), seed=seed)
 
 
 def with_pycma(f: Counter, seed: int) -> None:
@@ -361,7 +363,9 @@ def with_pycma(f: Counter, seed: int) -> None:
         strategy = cma.CMAEvolutionStrategy(rng.uniform(0.1, 0.9, len(low)), 0.2, options)
         cost: Any = lambda z: f(place(z))[0]  # noqa: E731
         if f.many:
-            cost = cma.ConstrainedFitnessAL(cost, lambda z: f(place(z))[1])
+            cost = cma.ConstrainedFitnessAL(
+                cost, lambda z: f(place(z))[1], logging=0, archives=False
+            )
         while not strategy.stop():
             points = strategy.ask()
             strategy.tell(points, [cost(z) for z in points])
@@ -373,40 +377,64 @@ def with_pycma(f: Counter, seed: int) -> None:
 OTHERS = {"SciPy": with_scipy, "Optuna": with_optuna, "pymoo": with_pymoo, "pycma": with_pycma}
 
 
-def run(job: tuple[str, str, int]) -> tuple[float, float]:
+def run(job: tuple[str, str, int, int]) -> tuple[float, float]:
     """Return the cost and the seconds of one search."""
-    package, name, seed = job
+    package, name, calls, seed = job
     start = time.perf_counter()
     if package == "annealkit":
         cost, variables, _, _ = DESIGNS[name]
-        best = ak.minimise(cost, variables, calls=CALLS, seed=seed)
+        best = ak.minimise(cost, variables, calls=calls, seed=seed)
         return best.cost if best.possible else np.inf, time.perf_counter() - start
-    counter = Counter(name)
-    with contextlib.suppress(Stop):
+    counter = Counter(name, calls)
+    with contextlib.suppress(Stop), warnings.catch_warnings():
+        warnings.simplefilter("ignore")
         OTHERS[package](counter, seed)
     return counter.best, time.perf_counter() - start
 
 
+def search(package: str, calls: int) -> np.ndarray:
+    """Return the cost and the seconds of each run of each design."""
+    jobs = [(package, name, calls, seed) for name in DESIGNS for seed in range(RUNS)]
+    with ProcessPoolExecutor() as pool:
+        return np.array(list(pool.map(run, jobs))).reshape(len(DESIGNS), RUNS, 2)
+
+
+def many_calls(package: str) -> None:
+    """Print how many searches find the best known design."""
+    found = []
+    print(f"{package}: the best known design, in {RUNS} searches with {CALLS} calls")
+    for name, (cost, seconds) in zip(DESIGNS, search(package, CALLS).transpose(0, 2, 1),
+                                     strict=True):  # fmt: skip
+        best = DESIGNS[name][2]
+        assert cost.min() > best * (1 - 1e-6), "it is better than the best known one"
+        found.append((cost < best * 1.0001).mean())
+        print(f"  {name:21s} {100 * found[-1]:4.0f} %   median {np.median(cost):<12.7g} "
+              f"known {best:<12.7g} {np.median(seconds):5.1f} s", flush=True)  # fmt: skip
+    whole = [any(not isinstance(k, tuple) for k in Counter(name, 1).kinds) for name in DESIGNS]
+    real = np.mean([f for f, w in zip(found, whole, strict=True) if not w])
+    steps = np.mean([f for f, w in zip(found, whole, strict=True) if w])
+    print(f"  only real numbers {100 * real:.0f} %, of a catalogue {100 * steps:.0f} %, "
+          f"all {100 * np.mean(found):.0f} %\n", flush=True)  # fmt: skip
+    if package == "annealkit":
+        assert np.mean(found) > 0.9
+
+
+def few_calls() -> None:
+    """Print the median cost with very few calls."""
+    ours, optuna = (np.median(search(p, FEW)[:, :, 0], axis=1) for p in ("annealkit", "Optuna"))
+    print(f"median cost with {FEW} calls   annealkit      Optuna")
+    for name, a, b in zip(DESIGNS, ours, optuna, strict=True):
+        print(f"  {name:21s} {a:15.6g} {b:11.6g}")
+    print(f"annealkit is better in {(ours < optuna).sum()} and Optuna in {(optuna < ours).sum()}")
+
+
 def main() -> None:
-    packages = ["annealkit"]
+    many_calls("annealkit")
     if "others" in sys.argv:
-        packages = sys.argv[2:] or list(OTHERS)
-    print(f"searches that find the best known design, of {RUNS} with {CALLS} calls, and seconds")
-    for package in packages:
-        jobs = [(package, name, seed) for name in DESIGNS for seed in range(RUNS)]
-        with ProcessPoolExecutor() as pool:
-            results = np.array(list(pool.map(run, jobs))).reshape(len(DESIGNS), RUNS, 2)
-        found = []
-        for name, (cost, seconds) in zip(DESIGNS, results.transpose(0, 2, 1), strict=True):
-            best = DESIGNS[name][2]
-            assert cost.min() > best * (1 - 1e-6), "it is better than the best known one"
-            found.append((cost < best * 1.0001).mean())
-            print(f"{package:10s} {name:21s} {100 * found[-1]:4.0f} % "
-                  f"median {np.median(cost):<12.7g} known {best:<12.7g} "
-                  f"{np.median(seconds):5.1f} s", flush=True)  # fmt: skip
-        print(f"{package:10s} {'all':21s} {100 * np.mean(found):4.0f} %\n", flush=True)
-        if package == "annealkit":
-            assert np.mean(found) > 0.9
+        for package in OTHERS:
+            if package != "Optuna":
+                many_calls(package)
+        few_calls()
 
 
 if __name__ == "__main__":

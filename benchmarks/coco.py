@@ -169,7 +169,9 @@ def draw() -> None:
     colors = ["#d1495b", "#e6a02e", "#3c9d6b", "#8a5fbf", "#8a93a0"]
     for ax, (suite, title) in zip(axes, titles.items(), strict=True):
         for color, (program, lines) in zip(colors, published[suite].items(), strict=True):
-            ax.plot(CALLS, lines["10"], color=color, lw=1.3, label=program)
+            line = np.array(lines["10"])
+            last = int(np.argmax(line == line[-1])) + 1  # where that program stopped
+            ax.plot(CALLS[:last], line[:last], color=color, lw=1.3, label=program)
         ax.plot(CALLS, ours[suite]["10"], color="#2878d8", lw=2.8, label="annealkit")
         ax.set(xscale="log", xlabel="calls for each variable", ylim=(0, 100), xlim=(10, 10_000))
         ax.set_title(title, loc="left", fontsize=10.5)
