@@ -99,7 +99,7 @@ best = ak.minimise(cut, {"length": (0.25, 0.45), "middle": (0.005, 0.022), ...},
 
 The three tones are right within 2 cents, that nobody can hear, and it takes away as little wood as possible. The script is [`examples/marimba.py`](examples/marimba.py).
 
-- **You only say how many calls there are.** With 100 or fewer for each variable, and 20 variables or fewer, it learns a model of the cost and of each limit. The model says where the next call is worth more. It needs some hundredths of a second to think, so `model=False` is better if your function is fast.
+- **You only say how many calls there are.** With 100 or fewer for each variable, and 20 variables or fewer, it learns a model of the cost and of each limit. The model says where the next call is worth more. See [how it works](docs/method.md#a-model-for-slow-costs). It needs some hundredths of a second to think, so `model=False` is better if your function is fast.
 - **The cost can be anything.** It can read files, use other packages or start a program, because nothing is compiled.
 - **Some calls at the same time**: `workers=8`. These are threads. If the slow part is Python itself, give `workers=pool.map`, where `pool` is a `ProcessPoolExecutor`.
 - **Write a limit as a number that changes smoothly.** For an error between -2 and 2, `[error - 2, -error - 2]` is easier to learn than `abs(error) - 2`.
