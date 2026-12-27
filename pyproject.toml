@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "annealkit"
-description = "Optimisation in Python: write what you want to minimise as a function, and simulated annealing finds the best state. For tours, vehicles, workshops, cutting plates, experiments, pulses of radar and your own problem"
+description = "Optimisation in Python: write what you want to minimise, and it finds the best answer. For numbers, options and limits of any function or simulator, and for tours, vehicles, workshops, cutting plates, experiments and pulses of radar"
 requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -12,6 +12,13 @@ authors = [{ name = "A. S. Amari Rabah" }]
 keywords = [
     "optimization",
     "optimisation",
+    "global-optimization",
+    "black-box-optimization",
+    "mixed-integer-optimization",
+    "constrained-optimization",
+    "engineering-design",
+    "cma-es",
+    "differential-evolution",
     "simulated-annealing",
     "combinatorial-optimization",
     "job-shop-scheduling",
@@ -63,7 +70,11 @@ Changelog = "https://github.com/Alisama20/annealkit/blob/main/CHANGELOG.md"
 
 [dependency-groups]
 dev = ["mypy>=1.13", "pytest>=8", "pytest-cov>=6", "ruff>=0.9"]
-others = ["elkai>=2", "python-tsp>=0.5", "rectpack>=0.2.2", "scikit-opt>=0.6.6", "simanneal>=0.5"]
+coco = ["coco-experiment>=2.8", "cocopp>=2.9"]
+others = [
+    "cma>=4.4", "elkai>=2", "optuna>=5", "pymoo>=0.6.1", "python-tsp>=0.5", "rectpack>=0.2.2",
+    "scikit-opt>=0.6.6", "simanneal>=0.5",
+]
 
 [tool.hatch.version]
 path = "src/annealkit/__init__.py"
@@ -131,4 +142,5 @@ convention = "numpy"
 "tests/*" = ["D"]
 "{benchmarks,examples}/*" = ["D103"]
 "benchmarks/other_libraries.py" = ["D102", "NPY002"]
+"benchmarks/engineering.py" = ["D102"]
 "*.ipynb" = ["D"]

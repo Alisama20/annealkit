@@ -10,7 +10,11 @@
 - [The moves of a tour](#the-moves-of-a-tour)
 - [Routes of vehicles](#routes-of-vehicles)
 - [A workshop](#a-workshop)
+- [Pieces of a plate](#pieces-of-a-plate)
 - [Which experiments to do](#which-experiments-to-do)
+- [A walk without a temperature](#a-walk-without-a-temperature)
+- [A pulse of radar](#a-pulse-of-radar)
+- [Numbers, options and limits](#numbers-options-and-limits)
 - [The errors](#the-errors)
 - [The theory](#the-theory)
 - [The shortest tour of many places](#the-shortest-tour-of-many-places)
@@ -284,6 +288,48 @@ With a mirror, $s_{m+l} = (-1)^l s_{m-l}$ around the middle $m$, and all the ech
 
 The time grows as a power of $N$ in the exponent, and it is not smooth: 43 signs need more moves than 50. There are only 4 best pulses of 43 signs, that are the same one from the end to the beginning or with the other sign, and of 50 signs there are 24.
 
+## Numbers, options and limits
+
+`minimise` is not an annealing. In a list there is always a next state, but with real numbers the question is how large a step has to be and in which direction, and that is different in each place. So it uses four methods and shares the calls between them. All of them see the variables as numbers from 0 to 1. Each new search is for the method that has used fewer calls.
+
+**A cloud that learns the shape of the valley.** It is the method CMA-ES of N. Hansen [22]. A normal distribution has a centre $m$, a size $\sigma$ and a shape $C$. Take $\lambda$ points of it,
+
+```math
+x_k = m + \sigma y_k, \qquad y_k \sim \mathcal{N}(0, C),
+```
+
+and put them in order, from the best to the worst. The centre goes to a mean of the best half, and the shape changes to make these steps more probable the next time, and the ones of the bad points less:
+
+```math
+m \leftarrow m + \sigma \sum_{k \le \lambda / 2} w_k\, y_k, \qquad
+C \leftarrow (1 - c_1 - c_\mu)\, C + c_1\, p p^T + c_\mu \sum_k w_k\, y_k y_k^T,
+```
+
+where $p$ is the way of the centre in the last steps. If these steps go all in the same direction the cloud grows, and if they cancel it gets smaller. After some time $C$ is the inverse of the second derivatives of the cost, so a long and narrow valley becomes a round one. It only uses the order of the points, and not their costs, so the cost can have jumps, and its logarithm gives the same answer.
+
+A small cloud falls in the first hole that it finds, and a large one sees the shape of all the holes together. As in the method BIPOP [23], one search has two times more points than the last one, and other searches have a few.
+
+**A crowd.** It is the method L-SHADE of Tanabe and Fukunaga [24]. A point goes in the direction of a good one, and it adds the difference of two other points. So the size of the steps is the one of the crowd, and nobody has to choose it. The crowd is slower than the cloud in a single valley, and better if there are many and they are not in order. It gets smaller with the time.
+
+**Descents.** From a point, the program calculates the derivatives with small steps and goes down with SLSQP, a method of D. Kraft [25] that is in SciPy. If the cost is smooth, the first descent finds the bottom of the valley in a few calls. The other descents begin with derivatives of a tenth of the box, that do not see the small holes, and then with narrow ones. If there are whole numbers or options, seven of each ten begin near the best design, with one or two changes. With more than three of these variables it looks at some changes and goes down only from the best one.
+
+**Whole numbers.** The variable is still real for the cloud, and the cost sees the step where it is. The danger is that the cloud gets so small that it is all in the same step, and then it cannot see the others. So the program does not let the probability of another step go below $1 / (n \lambda)$, as in the CMA-ES with margin [26]. For an option of a list there is a table with the probability of each one, that goes to what the good points have, with a minimum too.
+
+**Limits.** If the best point is at a limit, half of the cloud is on the wrong side, and to throw these points away makes the cloud small before time. The solution is to put a price on each limit $g_i(x) \le 0$, the augmented Lagrangian [27]:
+
+```math
+C(x) + \sum_i \begin{cases}
+\gamma_i\, g_i + \tfrac{1}{2} \mu_i\, g_i^2 & \text{if } \gamma_i + \mu_i\, g_i > 0 \\
+-\gamma_i^2 / 2 \mu_i & \text{if not.}
+\end{cases}
+```
+
+The price $\gamma_i$ goes up while the centre is outside, and down while it is inside. When it stops, the lowest point is exactly at the limit, and $\gamma_i$ says how much the cost would go down with a limit that is one unit larger. The crowd has another rule [28]: of two points, the best one is the one that goes less over the limits, and if both are inside, the one with a lower cost. At the beginning it accepts points that go a little over. The program divides each limit by its normal size, so the units do not matter.
+
+In the answer all the limits are zero or less, and not only almost. If the program does not find such a point, it gives the nearest one, and `possible` is false.
+
+**When to believe it.** Nobody can prove that there is nothing better without looking at all the points. If there are fewer possible values than calls, `minimise` does it, and says `sure`. If not, repeat it with another seed: the same cost two or three times is a good sign. `costs` has where each search ended. With real numbers, many equal ones are also a good sign. With pieces of a catalogue they are different, because many searches begin with a change in the best design.
+
 ## The errors
 
 The states of a walk are similar to the ones before, so the error is not the deviation divided by $\sqrt{n}$. `equilibrium` divides the walk in 30 parts and compares their means. The error of the heat comes from leaving out one part each time. In 60 repeated measures of a small tour, the difference with the exact value is one error, as it should be.
@@ -361,3 +407,10 @@ The result is $\beta = 0.7127 \pm 0.0005$.
 19. E. K. Burke, G. Kendall and G. Whitwell, *A new placement heuristic for the orthogonal stock-cutting problem*, Operations Research 52, 655 (2004). [doi:10.1287/opre.1040.0109](https://doi.org/10.1287/opre.1040.0109)
 20. B. Bošković, F. Brglez and J. Brest, *Low-autocorrelation binary sequences: on improved merit factors and runtime predictions to achieve them*, Applied Soft Computing 56, 262 (2017). [doi:10.1016/j.asoc.2017.02.024](https://doi.org/10.1016/j.asoc.2017.02.024)
 21. T. Packebusch and S. Mertens, *Low autocorrelation binary sequences*, Journal of Physics A 49, 165001 (2016). [doi:10.1088/1751-8113/49/16/165001](https://doi.org/10.1088/1751-8113/49/16/165001)
+22. N. Hansen, *The CMA evolution strategy: a tutorial* (2016). [arXiv:1604.00772](https://arxiv.org/abs/1604.00772)
+23. N. Hansen, *Benchmarking a BI-population CMA-ES on the BBOB-2009 function testbed*, Genetic and Evolutionary Computation Conference, 2389 (2009). [doi:10.1145/1570256.1570333](https://doi.org/10.1145/1570256.1570333)
+24. R. Tanabe and A. S. Fukunaga, *Improving the search performance of SHADE using linear population size reduction*, IEEE Congress on Evolutionary Computation, 1658 (2014). [doi:10.1109/CEC.2014.6900380](https://doi.org/10.1109/CEC.2014.6900380)
+25. D. Kraft, *Algorithm 733: TOMP–Fortran modules for optimal control calculations*, ACM Transactions on Mathematical Software 20, 262 (1994). [doi:10.1145/192115.192124](https://doi.org/10.1145/192115.192124)
+26. R. Hamano, S. Saito, M. Nomura and S. Shirakawa, *CMA-ES with margin*, Genetic and Evolutionary Computation Conference, 639 (2022). [doi:10.1145/3512290.3528827](https://doi.org/10.1145/3512290.3528827), [arXiv:2205.13482](https://arxiv.org/abs/2205.13482)
+27. A. Atamna, A. Auger and N. Hansen, *Linearly convergent evolution strategies via augmented Lagrangian constraint handling*, Foundations of Genetic Algorithms, 149 (2017). [doi:10.1145/3040718.3040732](https://doi.org/10.1145/3040718.3040732)
+28. T. Takahama and S. Sakai, *Constrained optimization by the ε constrained differential evolution with an archive and gradient-based mutation*, IEEE Congress on Evolutionary Computation, 1 (2010). [doi:10.1109/CEC.2010.5586484](https://doi.org/10.1109/CEC.2010.5586484)
