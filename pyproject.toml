@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "annealkit"
-description = "Optimisation in Python: write what you want to minimise, and it finds the best answer. For numbers, options and limits of any function or simulator, and for tours, vehicles, workshops, cutting plates, experiments and pulses of radar"
+description = "Optimisation in Python: write what you want to minimise, and it finds the best answer. For numbers, options and limits of any function or slow simulator, with one cost or several, and for tours, vehicles, workshops, cutting plates, experiments and pulses of radar"
 requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -14,6 +14,10 @@ keywords = [
     "optimisation",
     "global-optimization",
     "black-box-optimization",
+    "expensive-black-box",
+    "surrogate-model",
+    "multi-objective-optimization",
+    "pareto-front",
     "mixed-integer-optimization",
     "constrained-optimization",
     "engineering-design",
@@ -72,8 +76,8 @@ Changelog = "https://github.com/Alisama20/annealkit/blob/main/CHANGELOG.md"
 dev = ["mypy>=1.13", "pytest>=8", "pytest-cov>=6", "ruff>=0.9"]
 coco = ["coco-experiment>=2.8", "cocopp>=2.9"]
 others = [
-    "cma>=4.4", "elkai>=2", "optuna>=5", "pymoo>=0.6.1", "python-tsp>=0.5", "rectpack>=0.2.2",
-    "scikit-opt>=0.6.6", "simanneal>=0.5",
+    "cma>=4.4", "elkai>=2", "moocore>=0.3", "optuna>=5", "pymoo>=0.6.1", "python-tsp>=0.5",
+    "rectpack>=0.2.2", "scikit-opt>=0.6.6", "simanneal>=0.5",
 ]
 
 [tool.hatch.version]

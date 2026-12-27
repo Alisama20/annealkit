@@ -4,7 +4,8 @@ Each program has 51 targets in each function: to be at 100, 63, 40, ... and 1e-8
 value. The result is how many targets it reaches with some calls, on average of all the functions.
 
 ``uv run --group coco python benchmarks/coco.py`` is a short version with 5 variables. With ``all``
-it has 5, 10 and 20 variables and 10 000 calls for each variable, and it draws the figure. With
+it has 5, 10 and 20 variables and 10 000 calls for each variable, and it draws the figure. ``few``
+is the same with only 100 calls for each variable, where annealkit learns a model of the cost. With
 ``published`` it reads again the results of the other programs from the archive of COCO.
 """
 
@@ -143,7 +144,8 @@ def archive() -> None:
 def table(ours: dict[str, dict[str, list[float]]], most: int) -> None:
     """Print the results of all the programs."""
     published = json.loads(PUBLISHED.read_text(encoding="utf8"))
-    shown = [i for i, many in enumerate(CALLS) if many in (30, 100, 300, 1000, 3000, 10_000)]
+    some = (10, 20, 30, 50, 100) if most <= 100 else (30, 100, 300, 1000, 3000, 10_000)
+    shown = [i for i, many in enumerate(CALLS) if many in some]
     for suite, sizes in ours.items():
         for n, line in sizes.items():
             print(f"\n{suite}, {n} variables: % of the targets with these calls for each variable")
@@ -172,8 +174,12 @@ def draw() -> None:
             line = np.array(lines["10"])
             last = int(np.argmax(line == line[-1])) + 1  # where that program stopped
             ax.plot(CALLS[:last], line[:last], color=color, lw=1.3, label=program)
-        ax.plot(CALLS, ours[suite]["10"], color="#2878d8", lw=2.8, label="annealkit")
-        ax.set(xscale="log", xlabel="calls for each variable", ylim=(0, 100), xlim=(10, 10_000))
+        ax.plot(CALLS, ours["all"][suite]["10"], color="#2878d8", lw=2.8, label="annealkit")
+        few = ours["few"][suite]["10"][:5]
+        ax.plot(CALLS[:5], few, color="#0b3d7a", lw=2.8, ls=(0, (1.5, 0.7)),
+                label="annealkit, if it can only do 100")  # fmt: skip
+        ax.set(xscale="log", xlabel="calls for each variable", ylim=(0, 142), xlim=(10, 10_000),
+               yticks=range(0, 101, 20))  # fmt: skip
         ax.set_title(title, loc="left", fontsize=10.5)
         ax.grid(axis="y", color="0.92")
         ax.legend(frameon=False, fontsize=8, loc="upper left")
@@ -184,18 +190,21 @@ def draw() -> None:
 def main() -> None:
     if "published" in sys.argv:
         archive()
-    if "all" in sys.argv:
-        ours = measure([5, 10, 20], CALLS[-1], 15)
-        OURS.write_text(json.dumps(ours, indent=1) + "\n", encoding="utf8")
-        table(ours, CALLS[-1])
-    elif "published" not in sys.argv and "draw" not in sys.argv:
-        ours = measure([5], 300, 5)
-        table(ours, 300)
-        last = CALLS.index(300)
-        assert ours["bbob"]["5"][last] > 45
-        assert ours["bbob-mixint"]["5"][last] > 50
-        assert ours["bbob-constrained"]["5"][last] > 65
-    if "all" in sys.argv or "draw" in sys.argv:
+    results = json.loads(OURS.read_text(encoding="utf8"))
+    for word, most, versions in (("few", 100, 5), ("all", CALLS[-1], 15)):
+        if word in sys.argv:
+            results[word] = measure([5, 10, 20], most, versions)
+            OURS.write_text(json.dumps(results, indent=1) + "\n", encoding="utf8")
+            table(results[word], most)
+    if len(sys.argv) == 1:
+        few = measure([5], 50, 3)
+        table(few, 50)
+        many = measure([5], 300, 5)
+        table(many, 300)
+        for ours, calls, least in ((few, 50, (32, 33, 55)), (many, 300, (45, 50, 65))):
+            for suite, low in zip(SUITES, least, strict=True):
+                assert ours[suite]["5"][CALLS.index(calls)] > low, (suite, calls)
+    else:
         draw()
 
 

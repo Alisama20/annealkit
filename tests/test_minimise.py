@@ -229,9 +229,9 @@ def test_threads():
         time.sleep(0.002)
         return bowl(x)
 
-    one = ak.minimise(slow, [(-1, 1)] * 4, calls=150, seed=0)
+    one = ak.minimise(slow, [(-1, 1)] * 4, calls=150, seed=0, model=False)
     assert len(names) == 1
-    many = ak.minimise(slow, [(-1, 1)] * 4, calls=150, seed=0, workers=4)
+    many = ak.minimise(slow, [(-1, 1)] * 4, calls=150, seed=0, model=False, workers=4)
     assert len(names) > 2
     np.testing.assert_array_equal(one.values, many.values)
 
@@ -275,6 +275,10 @@ def test_wrong_options():
     counts = iter([[1.0], [1.0, 2.0]])
     with pytest.raises(ValueError, match="same number of limits"):
         ak.minimise(lambda x: (x, next(counts)), box, calls=50)
+    with pytest.raises(ValueError, match="use pareto"):
+        ak.minimise(lambda x: [x, 1 - x], box, calls=50)
+    with pytest.raises(TypeError):
+        ak.minimise(lambda x: None, box, calls=50)
 
 
 def test_the_kinds_of_a_list():

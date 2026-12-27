@@ -17,6 +17,8 @@ A bridge of 24 metres with tubes of a catalogue. The program chooses the tube of
 | What you look for | Use |
 |---|---|
 | Numbers, whole numbers and options, with limits, for any function or simulator | [`ak.minimise`](#numbers-options-and-limits) |
+| The same, if each call is slow and you can only do a hundred | [`ak.minimise`](#a-slow-simulator), with a model |
+| The best compromises between several costs | [`ak.pareto`](#several-costs-at-the-same-time) |
 | The best order, or who goes where, for any cost | [`ak.Problem`](#your-own-problem) |
 | The shortest tour, or the routes of some vehicles | [`ak.Tour`](#the-shortest-tour), [`ak.Routes`](#vehicles-that-deliver-something) |
 | The plan of a workshop | [`ak.Workshop`](#a-workshop-with-some-machines) |
@@ -25,7 +27,8 @@ A bridge of 24 metres with tubes of a catalogue. The program chooses the tube of
 | A pulse of radar or sonar | [`ak.Pulse`](#a-pulse-of-radar) |
 
 - **Nothing to adjust.** No first guess, no step, no temperature. You only choose how long to wait.
-- **Compared with published results**: 102 test functions, 15 designs of engineering and ten kinds of problems with lists and orders. See the [table](#accuracy).
+- **Fast functions and slow simulators.** With millions of calls it looks everywhere. With fifty it learns a model of your problem, and thinks before each call.
+- **Compared with published results**: 157 test functions, 31 designs of engineering and ten kinds of problems with lists and orders. See the [tables](#accuracy).
 - **The limits are exact.** A design that breaks a little is not an answer.
 - **It helps you to trust the answer.** You see where each search ended, and it says if it tried all the options.
 - **A problem is also a piece of matter.** Measure its specific heat and its entropy at any temperature, with errors that are true.
@@ -75,17 +78,61 @@ It takes one second, and nobody can make a cheaper one [32].
 
 **The limits** go next to the cost, as numbers that must be zero or less. If a pipe has to be under 80 °C, return `temperature - 80`. Where there is no cost, return `np.inf`.
 
-**A simulator.** Nothing is compiled, so the cost can read files, use other packages or start a program. If each call is slow, do some of them at the same time, and say how many there can be:
-
-```python
-best = ak.minimise(simulate, variables, calls=2000, workers=8)
-```
-
-These are threads. If the slow part is Python itself, give `workers=pool.map`, where `pool` is a `ProcessPoolExecutor`.
-
 **Is it the best one?** Do it again with another `seed`. If the cost is the same, probably yes: with this tank, five seeds of five give 6059.71. If there are fewer options than calls, it tries all of them and `best.sure` is true.
 
 It is a team of four methods that share the calls: a cloud of points that learns the shape of the valley, a crowd, descents with derivatives, and changes of one piece. See [how it works](docs/method.md#numbers-options-and-limits).
+
+## A slow simulator
+
+A bar of wood that is equally thick everywhere sounds bad: its overtones are 2.7 and 5.2 times the first tone. The makers of marimbas cut wood from under the middle until they are 4 and 10 times [46, 47]. But where, and how much? Each question is a simulation of the bar, and the answer comes after 100 of them:
+
+<img width="860" alt="The bar with a cut under the middle. Its three tones are 1, 4 and 10 times the first one. With the model the median search has them within 2 cents after 33 simulations, and without it after 65" src="docs/images/marimba.png">
+
+```python
+def cut(length, **knots):
+    error = cents(length, shape(**knots))  # the simulation: how far each tone is from the good one
+    return wood(**knots), [*(error - 2), *(-error - 2)]
+
+
+best = ak.minimise(cut, {"length": (0.25, 0.45), "middle": (0.005, 0.022), ...}, calls=100)
+```
+
+The three tones are right within 2 cents, that nobody can hear, and it takes away as little wood as possible. The script is [`examples/marimba.py`](examples/marimba.py).
+
+- **You only say how many calls there are.** With 100 or fewer for each variable, and 20 variables or fewer, it learns a model of the cost and of each limit. The model says where the next call is worth more. See [how it works](docs/method.md#a-model-for-slow-costs). It needs some hundredths of a second to think, so `model=False` is better if your function is fast.
+- **The cost can be anything.** It can read files, use other packages or start a program, because nothing is compiled.
+- **Some calls at the same time**: `workers=8`. These are threads. If the slow part is Python itself, give `workers=pool.map`, where `pool` is a `ProcessPoolExecutor`.
+- **Write a limit as a number that changes smoothly.** For an error between -2 and 2, `[error - 2, -error - 2]` is easier to learn than `abs(error) - 2`.
+
+## Several costs at the same time
+
+The lightest bridge is not the stiffest one. How many kilos does each millimetre cost? Return a list of costs, and `ak.pareto` finds the front: all the designs where one cost can only be lower if another one is higher. Then you choose.
+
+<img width="860" alt="1277 bridges, from 778 kg that go down 39 mm to 3937 kg that go down 4 mm. The front is under five separate searches, and there is a drawing of three of the bridges" src="docs/images/compromises.png">
+
+It is the bridge of the first figure, with the same variables. One search gives 1277 bridges. The red crosses are five searches with `minimise`, each one with its own limit of millimetres, and they are all a little heavier. But if you only want the lightest one, ask only for it: in the first figure it is 759 kg. The script is [`examples/compromises.py`](examples/compromises.py).
+
+What does each size of the tank of above cost? Now the volume is not a limit but another cost, with a minus because more is better:
+
+```python
+def tank(shell, head, radius, length):
+    price = 0.6224 * shell * radius * length + 1.7781 * head * radius**2
+    price += 3.1661 * shell**2 * length + 19.84 * shell**2 * radius
+    volume = pi * radius**2 * length + 4 / 3 * pi * radius**3
+    return [price, -volume], [0.0193 * radius - shell, 0.00954 * radius - head]
+
+
+front = ak.pareto(
+    tank, {"shell": plates, "head": plates, "radius": (10, 60), "length": (10, 200)}, seed=0
+)
+len(front)  # 1601 tanks, from the cheapest one to the largest one
+front.costs  # the price and the volume of each one
+front.values[0]  # the variables of the first one
+front.some(5)  # only five of them, far from each other
+front.values[front.middle]  # the one in the middle, if you do not know what to choose
+```
+
+There can be more than two costs, with the same variables and limits as in `minimise`. With few calls it also learns a model. See [how it works](docs/method.md#several-costs).
 
 ## The shortest tour
 
@@ -357,11 +404,12 @@ The shortest tour of $N$ random places in a square is $\beta \sqrt{N A}$ long if
 
 [COCO](https://coco-platform.org) [33, 34] has functions that are difficult for different reasons, and an archive with the results of many programs. For each function there are 51 targets, from far away to 0.00000001 over the best cost. The figure says how many of them each program reaches, with 10 variables:
 
-<img width="860" alt="Targets that each program reaches, from 10 to 10 000 calls for each variable. With real numbers annealkit is between the other ones that are good, and HCMA is the best one. With real and whole numbers annealkit is the best one almost always. With limits COBYLA is a little better" src="docs/images/coco.png">
+<img width="860" alt="Targets that each program reaches, from 10 to 10 000 calls for each variable. With real numbers annealkit is between the other ones that are good, and HCMA is the best one. With real and whole numbers annealkit is the best one almost always, and with a model it reaches twice the targets of the others with few calls. With limits COBYLA is a little better" src="docs/images/coco.png">
 
 - **With real numbers** it goes with the good ones, but the best one is HCMA, that makes a model of the cost. With 300 calls for each variable it reaches 20 % more of the targets.
 - **With real and whole numbers** it is the best one of the six, or at most 2 % behind.
-- **With limits** COBYLA, that begins again many times, is better with 5 and 10 variables. With 20 they are similar, and at the end `annealkit` is a little better.
+- **With only 100 calls for each variable** it learns a model, and that is the dotted line. With real and whole numbers it reaches at least twice the targets of any of the other ones until 30 calls, and almost twice at 100. With real numbers it is similar to SLSQP with lq-CMA-ES, that also has a model.
+- **With limits** the best one of the others is COBYLA, that begins again many times. With 5 and 10 variables it is ahead, by 14 % at most with 30 calls and by 6 % at most from 100. At the end they are equal, and with 20 variables `annealkit` is a little better.
 
 And 15 designs of engineering that people use to compare programs [32, 35, 36, 37]: beams, springs, gears, a tank, a clutch. This is how many searches find the best known design, with 20 000 calls, that are about one second:
 
@@ -371,6 +419,28 @@ And 15 designs of engineering that people use to compare programs [32, 35, 36, 3
 | 7 designs with whole numbers or a catalogue | **89 %** | 73 % | 64 % | 55 % |
 
 The other packages have the options that they recommend for this, and somebody who adjusts them for each design can do it better. The scripts are [`benchmarks/coco.py`](benchmarks/coco.py) and [`benchmarks/engineering.py`](benchmarks/engineering.py).
+
+### Few calls
+
+The same 15 designs, but now each search has only 50 or 100 calls. The other program is [Optuna](https://github.com/optuna/optuna), that is made for this, with its two models. In how many designs is the median of nine searches better?
+
+| | 50 calls | 100 calls | One search of 100 calls |
+|---|---|---|---|
+| annealkit, or Optuna with TPE | **15** - 0 | **15** - 0 | 1 s, or 0.2 s |
+| annealkit, or Optuna with a Gaussian process | **11** - 2 | **10** - 2 | 1 s, or 80 s |
+
+In the other designs both find the same. The Gaussian process is better in the tank: after 100 calls it costs 6091 with it, 6773 with `annealkit`, and the best one 6060. With 100 calls it is also better in a truss with bars of a catalogue.
+
+### Several costs
+
+COCO also has 55 functions with two costs [43], and there each program tries to cover the front. And R. Tanabe and H. Ishibuchi have 16 designs with 2 to 9 costs [44]: beams, a car in a crash, the injector of a rocket. For them the figure says how much of the best known front each program covers.
+
+<img width="860" alt="Left and middle: targets of COCO that each program reaches with 5 and 10 variables. annealkit is the best one until 200 calls for each variable, and then HMO-CMA-ES is similar or better. Right: in the 16 designs annealkit covers 90, 95 and 97 % of the front with 200, 2000 and 10 000 calls, and the other ones from 74 to 96 %" src="docs/images/fronts.png">
+
+- **In the functions of COCO** it is the best one of the seven until 100 calls for each variable. Later HMO-CMA-ES [45] is as good with 5 variables, and better with 10.
+- **In the designs** it is the best one with 200 and 2000 calls. With 10 000 calls the four programs are almost equal, and in the design with nine costs AGE-MOEA2 is better.
+
+The other results of COCO are the ones that their authors published, and the ones of the designs are from [pymoo](https://github.com/anyoptimization/pymoo) and Optuna. The script is [`benchmarks/fronts.py`](benchmarks/fronts.py).
 
 ### Lists and orders
 
@@ -432,7 +502,7 @@ For numbers, the table is [above](#numbers). For tours, this is how much longer 
 - If you only cut plates, [PackingSolver](https://github.com/fontanf/packingsolver) is made for that. If you want an answer in milliseconds, use [rectpack](https://github.com/secnot/rectpack): for the 500 orders of above it needs 7380 plates, or 7875 with a saw, and `annealkit` 7267 and 7293.
 - If you want experiments in a second, [`scipy.stats.qmc`](https://docs.scipy.org/doc/scipy/reference/stats.qmc.html) has good ones: with 60 or 80 of them they predict as well as the ones of this package.
 - If your cost is smooth and has only one valley, [`scipy.optimize.minimize`](https://docs.scipy.org/doc/scipy/reference/optimize.html) finds the bottom with the fewest calls. `ak.minimise` begins with it.
-- If each call takes hours and you can only do a hundred, use [Optuna](https://github.com/optuna/optuna). In the 15 designs of above with 100 calls, it is better in 10 and `ak.minimise` in 5.
+- If you adjust a neural network with many computers, [Optuna](https://github.com/optuna/optuna) keeps all the results in a database and shows them in a page. This package has nothing like that.
 - If all your formulas are linear or convex, a solver as [HiGHS](https://github.com/ERGO-Code/HiGHS) gives the best answer with a proof, also with thousands of variables.
 - `annealkit` is for the rest: a cost that you can write, and nobody has a program for it.
 
@@ -477,8 +547,16 @@ For numbers, the table is [above](#numbers). For tours, this is how much longer 
 37. M. Sonmez, *Discrete optimum design of truss structures using artificial bee colony algorithm*, Structural and Multidisciplinary Optimization 43, 85 (2011). [doi:10.1007/s00158-010-0551-5](https://doi.org/10.1007/s00158-010-0551-5)
 38. N. Hansen, *The CMA evolution strategy: a tutorial* (2016). [arXiv:1604.00772](https://arxiv.org/abs/1604.00772)
 39. R. Tanabe and A. S. Fukunaga, *Improving the search performance of SHADE using linear population size reduction*, IEEE Congress on Evolutionary Computation, 1658 (2014). [doi:10.1109/CEC.2014.6900380](https://doi.org/10.1109/CEC.2014.6900380)
+40. H.-M. Gutmann, *A radial basis function method for global optimization*, Journal of Global Optimization 19, 201 (2001). [doi:10.1023/A:1011255519438](https://doi.org/10.1023/A:1011255519438)
+41. R. G. Regis, *Constrained optimization by radial basis function interpolation for high-dimensional expensive black-box problems with infeasible initial points*, Engineering Optimization 46, 218 (2014). [doi:10.1080/0305215X.2013.765000](https://doi.org/10.1080/0305215X.2013.765000)
+42. C. Igel, N. Hansen and S. Roth, *Covariance matrix adaptation for multi-objective optimization*, Evolutionary Computation 15, 1 (2007). [doi:10.1162/evco.2007.15.1.1](https://doi.org/10.1162/evco.2007.15.1.1)
+43. D. Brockhoff, A. Auger, N. Hansen and T. Tušar, *Using well-understood single-objective functions in multiobjective black-box optimization test suites*, Evolutionary Computation 30, 165 (2022). [doi:10.1162/evco_a_00298](https://doi.org/10.1162/evco_a_00298)
+44. R. Tanabe and H. Ishibuchi, *An easy-to-use real-world multi-objective optimization problem suite*, Applied Soft Computing 89, 106078 (2020). [doi:10.1016/j.asoc.2020.106078](https://doi.org/10.1016/j.asoc.2020.106078)
+45. I. Loshchilov and T. Glasmachers, *Anytime bi-objective optimization with a hybrid multi-objective CMA-ES (HMO-CMA-ES)*, Genetic and Evolutionary Computation Conference, 1169 (2016). [doi:10.1145/2908961.2931698](https://doi.org/10.1145/2908961.2931698)
+46. F. Orduña-Bustamante, *Nonuniform beams with harmonically related overtones for use in percussion instruments*, The Journal of the Acoustical Society of America 90, 2935 (1991). [doi:10.1121/1.401768](https://doi.org/10.1121/1.401768)
+47. J. Petrolito and K. A. Legge, *Optimal undercuts for the tuning of percussive beams*, The Journal of the Acoustical Society of America 102, 2432 (1997). [doi:10.1121/1.419625](https://doi.org/10.1121/1.419625)
 
-The annealing is the one of Kirkpatrick, Gelatt and Vecchi [10], and Bonomi and Lutton [11] were the first to join only near places in a tour. The walk that never goes back is the one of Bošković, Brglez and Brest [30]. In `minimise` the cloud is the one of Hansen [38] and the crowd the one of Tanabe and Fukunaga [39], and [`docs/method.md`](docs/method.md#numbers-options-and-limits) has the rest.
+The annealing is the one of Kirkpatrick, Gelatt and Vecchi [10], and Bonomi and Lutton [11] were the first to join only near places in a tour. The walk that never goes back is the one of Bošković, Brglez and Brest [30]. In `minimise` the cloud is the one of Hansen [38] and the crowd the one of Tanabe and Fukunaga [39]. The model with cubes of the distances is the one of Gutmann [40] and Regis [41], and in `pareto` each point has its own steps as in the method of Igel, Hansen and Roth [42]. [`docs/method.md`](docs/method.md#numbers-options-and-limits) has the rest.
 
 ## Contributing
 

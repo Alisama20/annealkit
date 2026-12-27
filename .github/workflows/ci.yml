@@ -52,6 +52,7 @@ jobs:
         script:
           - benchmarks/engineering.py
           - benchmarks/experiments.py
+          - benchmarks/fronts.py
           - benchmarks/known_optima.py
           - benchmarks/limit.py
           - benchmarks/plates.py
@@ -64,9 +65,11 @@ jobs:
           - benchmarks/workshop.py
           - examples/bicycles.py
           - examples/bridge.py
+          - examples/compromises.py
           - examples/dinner.py
           - examples/furniture.py
           - examples/jobs.py
+          - examples/marimba.py
           - examples/oven.py
           - examples/radar.py
           - examples/vans.py
