@@ -125,7 +125,7 @@ def tank(shell, head, radius, length):
 front = ak.pareto(
     tank, {"shell": plates, "head": plates, "radius": (10, 60), "length": (10, 200)}, seed=0
 )
-len(front)  # 1601 tanks, from the cheapest one to the largest one
+len(front)  # some 1500 tanks, from the cheapest one to the largest one
 front.costs  # the price and the volume of each one
 front.values[0]  # the variables of the first one
 front.some(5)  # only five of them, far from each other
