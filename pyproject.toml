@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "annealkit"
-description = "Optimisation in Python: write what you want to minimise as a function, and simulated annealing finds the best state. For tours, vehicles, workshops, cutting plates, experiments and your own problem"
+description = "Optimisation in Python: write what you want to minimise as a function, and simulated annealing finds the best state. For tours, vehicles, workshops, cutting plates, experiments, pulses of radar and your own problem"
 requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -28,7 +28,10 @@ keywords = [
     "metropolis-hastings",
     "monte-carlo",
     "metaheuristics",
-    "scheduling",
+    "radar",
+    "autocorrelation",
+    "low-autocorrelation-binary-sequences",
+    "tabu-search",
     "quadratic-assignment-problem",
     "max-cut",
     "operations-research",

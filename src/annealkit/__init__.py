@@ -4,12 +4,14 @@ from annealkit.annealing import Equilibrium, Found, Path, anneal, equilibrium, g
 from annealkit.experiments import Experiments
 from annealkit.plates import Cut, Plates
 from annealkit.problem import Moves, Problem, choose, flip, insert, reverse, swap
+from annealkit.pulse import Pulse
 from annealkit.routes import Routes
 from annealkit.theory import expected_length
 from annealkit.tour import Tour
+from annealkit.walking import walk
 from annealkit.workshop import Task, Workshop
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
 __all__ = [
     "Cut",
@@ -20,6 +22,7 @@ __all__ = [
     "Path",
     "Plates",
     "Problem",
+    "Pulse",
     "Routes",
     "Task",
     "Tour",
@@ -33,4 +36,5 @@ __all__ = [
     "insert",
     "reverse",
     "swap",
+    "walk",
 ]

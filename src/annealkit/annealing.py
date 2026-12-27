@@ -97,13 +97,14 @@ class Found:
     costs
         The best cost of each run. If all are the same, it is probably the best possible one.
     path
-        What happened at each temperature in the run that found it.
+        What happened at each temperature in the run that found it. `walk` has no temperatures, so
+        it does not give a path.
     """
 
     state: Array
     cost: float
     costs: Floats
-    path: Path
+    path: Path | None = None
 
 
 @dataclass(frozen=True, eq=False)
@@ -198,10 +199,10 @@ def anneal(
     team = min(team, int(each.min()))
     each = each // team
 
-    done = [_cool(problem, plan, each, team, others[0])]  # alone, because it compiles
-    if runs > 1:
-        with ThreadPoolExecutor() as pool:
-            done += pool.map(lambda rng: _cool(problem, plan, each, team, rng), others[1:])
+    if runs > 1:  # compile it before, or all the threads wait for the first one
+        _cool(problem, plan[:1], np.ones(1, dtype=np.int64), 1, np.random.default_rng(0))
+    with ThreadPoolExecutor() as pool:
+        done = list(pool.map(lambda rng: _cool(problem, plan, each, team, rng), others))
     states = [state for state, _ in done]
     costs = np.array([_exact(problem, state) for state in states])
     best = int(np.argmin(costs))

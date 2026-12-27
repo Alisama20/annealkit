@@ -50,15 +50,23 @@ class Moves:
     odds
         ``odds(state, move, *data)`` is the probability of proposing the way back, divided by the
         probability of proposing this move. Leave it out if both are the same.
+    count, pick
+        The list of all the moves, that only `walk` needs. ``count(state, *data)`` says how many
+        there are, and ``pick(state, k, *data)`` returns the number k, from 0.
     """
 
     propose: Function
     apply: Function
     odds: Function = _even
+    count: Function | None = None
+    pick: Function | None = None
 
     def __post_init__(self) -> None:
-        for name in ("propose", "apply", "odds"):
-            object.__setattr__(self, name, compiled(getattr(self, name)))
+        if (self.count is None) != (self.pick is None):
+            raise ValueError("the list of the moves needs both count and pick")
+        for name in ("propose", "apply", "odds", "count", "pick"):
+            if getattr(self, name) is not None:
+                object.__setattr__(self, name, compiled(getattr(self, name)))
 
 
 @numba.njit(nogil=True)
@@ -66,6 +74,29 @@ def _two(rng: Any, state: Array, *data: Any) -> tuple[int, int]:
     n = len(state)
     i = below(rng, n)
     j = below(rng, n - 1)
+    return i, j + (j >= i)
+
+
+@numba.njit(nogil=True)
+def _pairs(state: Array, *data: Any) -> int:
+    return len(state) * (len(state) - 1) // 2
+
+
+@numba.njit(nogil=True)
+def _pair(state: Array, k: int, *data: Any) -> tuple[int, int]:
+    """Go around the list, first with the pairs of neighbours, then with the next ones."""
+    n = len(state)
+    return k % n, (k % n + k // n + 1) % n
+
+
+@numba.njit(nogil=True)
+def _places(state: Array, *data: Any) -> int:
+    return len(state) * (len(state) - 1)
+
+
+@numba.njit(nogil=True)
+def _place(state: Array, k: int, *data: Any) -> tuple[int, int]:
+    i, j = divmod(k, len(state) - 1)
     return i, j + (j >= i)
 
 
@@ -104,13 +135,23 @@ def _flip(state: Array, move: tuple[int, int], *data: Any) -> None:
     state[move[0]] = 1 - state[move[0]]
 
 
-swap = Moves(_two, _swap)
+@numba.njit(nogil=True)
+def _items(state: Array, *data: Any) -> int:
+    return len(state)
+
+
+@numba.njit(nogil=True)
+def _item(state: Array, k: int, *data: Any) -> tuple[int, int]:
+    return k, 0
+
+
+swap = Moves(_two, _swap, count=_pairs, pick=_pair)
 """Two items of a list change their places."""
-insert = Moves(_two, _insert)
+insert = Moves(_two, _insert, count=_places, pick=_place)
 """One item of a list goes to another place, and the ones between move by one."""
-reverse = Moves(_two, _reverse)
+reverse = Moves(_two, _reverse, count=_pairs, pick=_pair)
 """A piece of a list is turned around."""
-flip = Moves(_flip_one, _flip)
+flip = Moves(_flip_one, _flip, count=_items, pick=_item)
 """One item changes from 0 to 1, or from 1 to 0."""
 
 
@@ -128,7 +169,16 @@ def choose(options: int) -> Moves:
     def put(state: Array, move: tuple[int, int], *data: Any) -> None:
         state[move[0]] = move[1]
 
-    return Moves(one, put)
+    @numba.njit(nogil=True)
+    def count(state: Array, *data: Any) -> int:
+        return len(state) * (options - 1)
+
+    @numba.njit(nogil=True)
+    def pick(state: Array, k: int, *data: Any) -> tuple[int, int]:
+        i, more = divmod(k, options - 1)
+        return i, (int(state[i]) + 1 + more) % options
+
+    return Moves(one, put, count=count, pick=pick)
 
 
 class Problem:
