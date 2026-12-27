@@ -178,7 +178,8 @@ def draw() -> None:
         few = ours["few"][suite]["10"][:5]
         ax.plot(CALLS[:5], few, color="#0b3d7a", lw=2.8, ls=(0, (1.5, 0.7)),
                 label="annealkit, if it can only do 100")  # fmt: skip
-        ax.set(xscale="log", xlabel="calls for each variable", ylim=(0, 100), xlim=(10, 10_000))
+        ax.set(xscale="log", xlabel="calls for each variable", ylim=(0, 142), xlim=(10, 10_000),
+               yticks=range(0, 101, 20))  # fmt: skip
         ax.set_title(title, loc="left", fontsize=10.5)
         ax.grid(axis="y", color="0.92")
         ax.legend(frameon=False, fontsize=8, loc="upper left")

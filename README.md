@@ -404,11 +404,12 @@ The shortest tour of $N$ random places in a square is $\beta \sqrt{N A}$ long if
 
 [COCO](https://coco-platform.org) [33, 34] has functions that are difficult for different reasons, and an archive with the results of many programs. For each function there are 51 targets, from far away to 0.00000001 over the best cost. The figure says how many of them each program reaches, with 10 variables:
 
-<img width="860" alt="Targets that each program reaches, from 10 to 10 000 calls for each variable. With real numbers annealkit is between the other ones that are good, and HCMA is the best one. With real and whole numbers annealkit is the best one almost always. With limits COBYLA is a little better" src="docs/images/coco.png">
+<img width="860" alt="Targets that each program reaches, from 10 to 10 000 calls for each variable. With real numbers annealkit is between the other ones that are good, and HCMA is the best one. With real and whole numbers annealkit is the best one almost always, and with a model it reaches twice the targets of the others with few calls. With limits COBYLA is a little better" src="docs/images/coco.png">
 
 - **With real numbers** it goes with the good ones, but the best one is HCMA, that makes a model of the cost. With 300 calls for each variable it reaches 20 % more of the targets.
 - **With real and whole numbers** it is the best one of the six, or at most 2 % behind.
-- **With limits** COBYLA, that begins again many times, is better with 5 and 10 variables. With 20 they are similar, and at the end `annealkit` is a little better.
+- **With only 100 calls for each variable** it learns a model, and that is the dotted line. With real and whole numbers it reaches at least twice the targets of any of the other ones until 30 calls, and almost twice at 100. With real numbers it is similar to SLSQP with lq-CMA-ES, that also has a model.
+- **With limits** the best one of the others is COBYLA, that begins again many times. With 5 and 10 variables it is up to 6 % ahead, and 14 % with 30 calls. At the end they are equal, and with 20 variables `annealkit` is a little better.
 
 And 15 designs of engineering that people use to compare programs [32, 35, 36, 37]: beams, springs, gears, a tank, a clutch. This is how many searches find the best known design, with 20 000 calls, that are about one second:
 

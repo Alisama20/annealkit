@@ -9,7 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Comparisons with few calls: the functions of COCO, and Optuna in 15 designs of engineering (#24).
 - Comparisons with several costs: six programs of the archive of COCO in 55 functions, and pymoo and Optuna in 16 designs of engineering (#25).
 - An example with a bar of a marimba that is in tune after 100 simulations, another one with 1277 bridges, and a new part of the notebook.
-- A descent does not stop while it comes closer to the limits.
+- A descent does not stop while it comes closer to the limits, so `minimise` is a little better in the functions of COCO with limits.
+- If the cost of `minimise` returns a list, the error says to use `pareto`.
 - With `workers` and the model, the answer also depends on the number of workers. With `model=False` it does not, as before.
 
 ## [0.6.0] - 2026-12-27

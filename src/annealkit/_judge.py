@@ -52,9 +52,14 @@ class Judge:
 
     def read(self, answer: Any) -> tuple[Floats, Floats | None]:
         """Return the cost and the limits. None means that it did not say them."""
-        if isinstance(answer, tuple):
-            return flat(float(answer[0])), flat(answer[1])
-        return flat(float(answer)), None
+        cost, limits = answer if isinstance(answer, tuple) else (answer, None)
+        try:
+            number = float(cost)
+        except TypeError:
+            if np.size(cost) < 2:
+                raise
+            raise ValueError("the cost must be one number. For several costs use pareto") from None
+        return flat(number), None if limits is None else flat(limits)
 
     def rows(self, answers: list[Any]) -> list[Floats]:
         """Put what the cost returns as arrays: the cost and then the limits."""
